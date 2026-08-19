@@ -1703,3 +1703,53 @@ non-zero data reproduces the disagreement.
 
 ---
 
+## ScaLAPACK 2.2.3: two never-assigned locals (`p?laqr5` JBCMPZ, `p?trsen` SCALE)
+
+*Found by the 2026-08-19 read-before-definition sweep (see
+[`lapack.md`](lapack.md), `?geqp3rk` entry). Both are genuine
+uninitialised reads, both are **inert in practice**, and neither is
+patched in-tree.*
+
+**`pdlaqr5.f` / `pslaqr5.f` — `JBCMPZ`.** Declared at line 163
+(`CHARACTER JBCMPZ*2, JOB`) and read at line 235:
+
+```fortran
+      NWIN = PILAENVX( ICTXT, 19, 'PDLAQR5', JBCMPZ, N, NB, NB, NB )
+```
+
+Those are its only two occurrences in the file — it is never assigned
+anywhere. It is vestigial: LAPACK's own `dlaqr5.f` has no `JBCMPZ` at
+all (the variable belongs to `dlaqr0`/`dlaqr3`), so it was copied in
+with the surrounding boilerplate. The read is unconditional on every
+call, but harmless: `PILAENVX`'s `ISPEC = 19` arm is
+`PILAENVX = MIN(N2,80); RETURN` — it never inspects `OPTS`. Passing an
+undefined `CHARACTER*2` is still formally undefined behaviour and will
+trip any `-finit-character=` style instrumentation.
+
+**`pdtrsen.f` / `pstrsen.f` — `SCALE`.** Declared at line 361 and read
+live at line 681:
+
+```fortran
+            S = SCALE / ( SQRT( SCALE*SCALE / RNORM+RNORM )*
+     $           SQRT( RNORM ) )
+```
+
+Its only other occurrences (lines 555 and 666) are inside
+**commented-out** `CALL PGESYCTD` / solver lines. The whole `WANTS`
+branch is a stub: with the Sylvester solve commented out it falls
+straight through to `INFO = N+2` (or `N+3`) and then computes the
+reciprocal condition number `S` from the undefined `SCALE`. A caller
+requesting condition estimates already gets a nonzero `INFO`, so the
+garbage `S` is not silently consumed — but the read is real.
+
+**Not patched.** Neither affects a result a caller can act on:
+`JBCMPZ` is ignored by the callee, and `SCALE` is only reached on a
+path that already reports failure. The `p?trsen` case is better
+described as an unimplemented feature than a numerical bug; fixing it
+means implementing `PGESYCTD`, not adding an assignment. Recorded here
+so a future `-finit-real=snan` sweep does not re-litigate them.
+
+**Upstream report.** Not yet filed.
+
+---
+

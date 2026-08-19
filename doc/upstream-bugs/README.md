@@ -1,6 +1,6 @@
 # Upstream bugs in vendored Netlib sources
 
-*Last catalogued: 2026-05-11*
+*Last catalogued: 2026-08-19*
 
 This document catalogues bugs found in the vendored upstream sources
 (`extern/lapack-3.12.1/`, `extern/scalapack-2.2.3/`,
@@ -79,6 +79,25 @@ Bugs surfaced via five distinct audit passes:
     (complex-half asymmetry).
 11. **Doc-header `\brief \b NAME` consistency** (already covered in #7
     above). 1 bug.
+13. **Read-before-definition sweep** — for every program unit,
+    parse the `.. Local Scalars ..` declarations, then walk the
+    executable statements in source order and classify each local's
+    *first* occurrence as a definition (assignment LHS, DO index,
+    CALL/READ actual argument) or a use. Flag the uses. 2 110 LAPACK
+    SRC files → 20 hits, 147 BLAS files → **0**, 1 341 ScaLAPACK
+    files → 29 hits. After triage: **1 real bug** (`?geqp3rk`
+    `MAXC2NRM`, L13 — the only consequential one in either tree) and
+    2 inert ScaLAPACK residues (`p?laqr5` `JBCMPZ`, `p?trsen`
+    `SCALE`, both documented in `scalapack.md`, neither patched).
+    Everything else was a false positive: GO TO-reordered flow
+    (`p?gebal`), loop-carried values guarded by `IF( I.GT.1 )`
+    (`?lahr2`/`?lahrd`), and dummy arguments misfiled into the Local
+    Scalars block (`?gbsvxx` `KL`/`KU`). Note that
+    `gfortran -O2 -Wuninitialized -Wmaybe-uninitialized` is silent on
+    L13 — the variable is passed by reference to `DISNAN`, so the
+    compiler must assume the callee defines it. That is why this
+    sweep needed a purpose-built scanner rather than a compiler flag.
+
 12. **Build-system registration drift** — verify CMakeLists.txt
     listings match the actual file set in SRC. LAPACK 2 055 SRC files
     + 56 in DEPRECATED, all registered correctly. ScaLAPACK 678/678
@@ -100,6 +119,7 @@ Bugs surfaced via five distinct audit passes:
 | L10 | `sgelss.f` ILAENV-estimated workspace | Workspace | — (S) | conv |
 | L11 | `sgejsv.f` JOBA='L' should be 'G' | Numerical | — (S) | conv |
 | L12 | `zla_syrfsx_extended.f` reports 'ZLA_HERFSX_EXTENDED' | Diag | ✓ Z | conv |
+| L13 | `?geqp3rk.f` C/Z read `MAXC2NRM` uninitialised (no factorisation under x87 80-bit) | Numerical | ✓ C, Z | read-before-def |
 | **X01** | `?orbdb.f`/`?unbdb.f` `'xORBDB'` placeholder (all 4 halves) | Diag | ✓ D, Z | xerbla |
 | **X02** | `bdtrexc.f`/`bstrexc.f` line 173 `'DTREXC'` typo | Diag | ✓ D | xerbla |
 | **X03** | `?pttrsv.f` reports `'?PTTRS'` not `'?PTTRSV'` (all 4) | Diag | ✓ D, Z | xerbla |
