@@ -98,6 +98,45 @@ Bugs surfaced via five distinct audit passes:
     compiler must assume the callee defines it. That is why this
     sweep needed a purpose-built scanner rather than a compiler flag.
 
+14. **Dynamic uninitialized-read sweep** (`-finit-real=snan
+    -finit-integer=-2147483647 -finit-logical=true -ffpe-trap=invalid
+    -fbacktrace`) — the path-sensitive complement to #13. Rebuild the
+    whole test suite with those flags and run every test; any read of
+    an undefined REAL becomes a SIGFPE with a backtrace, which ctest
+    reports as `***Exception: Numerical`. Two trees were built:
+    LAPACK+BLAS+XBLAS (786 tests, 33 traps) and the full stack with
+    ScaLAPACK+MUMPS (347 additional tests, 8 traps). After triage,
+    **no new library bug**. The 41 traps break down as:
+
+    * 15 in `ieeeck.f` — LAPACK's IEEE-support probe *deliberately*
+      computes `POSINF + NEGINF`, `POSINF / POSINF`, `POSINF*ZERO`
+      and `NEGINF*NEGZRO`, which is fundamentally incompatible with
+      `-ffpe-trap=invalid`. Reached via `?lasq2 <- ?lasq1 <- ?bdsqr`.
+    * 1 in `lapack_test_disnan` — the test feeds NaN on purpose.
+    * 24 in the *generated test wrappers*, not in library code. Two
+      shapes: (a) the wrapper converts the whole output array back to
+      quad (`t2q_r`/`t2q_c`) even when the routine documents an entry
+      as conditionally-referenced — e.g. `target_pdtrsen` does
+      `S = t2q_r(S_t)` although the test passes `JOB='N'`, and
+      `target_drotmg` converts all five `DPARAM` slots although
+      `?ROTMG` writes only the flag-selected ones; (b) the
+      `LWORK = -1` branch converts outputs a workspace query never
+      sets — all four `p?con` wrappers do `rcond = t2q_r(rcond_t)`
+      inside the query branch. `target_pdtrord` is the mirror image:
+      its query branch passes an *uninitialised* `Tt`, and
+      `PDTRORD` scans `T`'s subdiagonal for 2×2 blocks before
+      returning the workspace size, so it reads it. None of these
+      affect released library code; they are harness robustness
+      notes only.
+    * 1 in `zgeqp3rk.f` — the sweep independently rediscovered L13 in
+      the unpatched vendored reference copy under `_reflapack_src/`,
+      which is a useful cross-validation of both the fix and the
+      method.
+
+    Caveat: the quad reference path is effectively uninstrumented,
+    because `real(16)` is `__float128` from libquadmath (software
+    emulation) and does not raise hardware FP exceptions.
+
 12. **Build-system registration drift** — verify CMakeLists.txt
     listings match the actual file set in SRC. LAPACK 2 055 SRC files
     + 56 in DEPRECATED, all registered correctly. ScaLAPACK 678/678
