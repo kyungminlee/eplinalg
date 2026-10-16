@@ -126,9 +126,9 @@ if(TARGET multifloats)
         target_link_libraries({common_lib} PUBLIC multifloats)
     endif()
 endif()
-# multifloats's bridge header (multifloats_bridge.h) uses C++ ``using``
-# declarations to expose ``float64x2`` at file scope. Migrated .c
-# bodies need a C++ translation unit for those typedefs to resolve.
+# Migrated .c bodies do arithmetic on ``float64x2``, and the bridge
+# header (multifloats_bridge.h) provides its operators only to C++17
+# translation units (C and older C++ get the plain-data types alone).
 # Reclassify the migrated sources to LANGUAGE CXX so they go through
 # the C++ compiler while keeping their .c extension on disk.
 set_source_files_properties(${{PRECISION_SOURCES}} PROPERTIES LANGUAGE CXX)

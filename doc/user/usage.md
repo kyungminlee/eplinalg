@@ -65,6 +65,42 @@ Once per process, after `MPI_Init` and before the first extended call:
 These register the custom MPI datatypes and reduction ops; skipping the
 call crashes the first extended collective.
 
+## C and C++ headers
+
+eplinalg's installed headers compile as C99 or later and under every
+C++ standard from C++98 on. The exception is upstream's
+`<multifloats.h>`, installed alongside them, which needs C99 or
+C++17. Only the multifloats (`m`/`w`) headers change with the language. They take `float64x2` / `complex64x2` from
+`multifloats_bridge.h`, and what the bridge provides depends on the
+including translation unit:
+
+| translation unit | `float64x2` / `complex64x2` |
+|---|---|
+| C99 or later | upstream's C structs; arithmetic through its C ABI (`adddd`, `muldd`, …) |
+| C++98 – C++14 | plain structs with the same layout; no arithmetic |
+| C++17 or later | `multifloats::float64x2` with its operators; `MULTIFLOATS_BRIDGE_CXX_API` is defined |
+
+The layout and calling convention are the same in every mode. So every
+`mw*` routine can be declared and called from any of them, and
+translation units built in different modes can pass these values to one
+another. The bridge always includes `<mpi.h>` and declares
+`multifloats_mpi_init()` plus the `MPI_FLOAT64X2` / `MPI_MM_SUM` / …
+handles. In C and C++17 it also includes `<multifloats.h>`, which the
+`multifloats` package installs. Below C++17, do not include
+`<multifloats.h>` yourself: it is a C++17 header.
+
+From C++, wrap the `#include` of the kind16 / kind10 XBLAS and PBLAS
+headers (`qx*.h`, `ey*.h`) in `extern "C" { … }`. Like their Netlib
+originals they carry no linkage guards. The MUMPS, METIS, Scotch and
+`mw*` headers do.
+
+With CMake, upstream's `multifloats::multifloats` target requires
+`cxx_std_17`, and `eplinalg::multifloatsf` links it publicly. CMake
+therefore compiles any C++ target that links either one as C++17,
+whatever its `CXX_STANDARD`. C and Fortran targets are unaffected. A C++
+target that has to stay below C++17 can link those two archives by file
+path (`$<TARGET_FILE:…>`), as `example/mmsolve` does.
+
 ## Shared libraries
 
 Releases ship static archives only, but every object is compiled
