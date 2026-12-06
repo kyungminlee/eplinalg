@@ -178,23 +178,29 @@ void BI_{rp}vmcopy(Int m, Int n, {real_type} *A, Int lda, {real_type} *buff);
 
     text = bdef_path.read_text(errors='replace')
 
+    def _insert_after(text: str, anchor: str, addition: str) -> str:
+        # A missing anchor would otherwise leave the header silently
+        # unpatched and surface much later as a C compile error.
+        if anchor not in text:
+            raise ValueError(
+                f'{bdef_path}: anchor not found, cannot patch: {anchor!r}')
+        return text.replace(anchor, anchor + addition)
+
     # Insert type definitions after the DCOMPLEX/SCOMPLEX typedefs
-    text = text.replace(
-        'typedef struct {float r, i;} SCOMPLEX;\n',
-        'typedef struct {float r, i;} SCOMPLEX;\n' + type_block
-    )
+    text = _insert_after(
+        text, 'typedef struct {float r, i;} SCOMPLEX;\n', type_block)
 
     # Insert copy macros after the existing BI_zvmcopy macro
     zvmcopy_line = '#define BI_zvmcopy(m, n, A, lda, buff) \\\n        BI_dvmcopy(2*(m), (n), (double *) (A), 2*(lda), (double *) (buff))'
-    text = text.replace(zvmcopy_line, zvmcopy_line + '\n' + macro_block)
+    text = _insert_after(text, zvmcopy_line, '\n' + macro_block)
 
     # Insert name mangling defines in NOCHANGE section (after zgamn2d)
     nochange_marker = '#define zgamn2d_   zgamn2d\n'
-    text = text.replace(nochange_marker, nochange_marker + nochange_block)
+    text = _insert_after(text, nochange_marker, nochange_block)
 
     # Insert name mangling defines in UPCASE section (after ZGAMN2D)
     upcase_marker = '#define zgamn2d_   ZGAMN2D\n'
-    text = text.replace(upcase_marker, upcase_marker + upcase_block)
+    text = _insert_after(text, upcase_marker, upcase_block)
 
     bdef_path.write_text(text)
 
