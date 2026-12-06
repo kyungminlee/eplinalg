@@ -370,7 +370,7 @@ def _replace_tree(src: Path, dst: Path, ignore=None) -> bool:
 
 def _copy_tests(proj_root: Path, staging_dir: Path) -> None:
     """Copy tests/ subtree so the unified CMakeLists.txt can pick it up
-    via add_subdirectory(tests) when BUILD_TESTING=ON."""
+    via add_subdirectory(tests) when MIGRATOR_BUILD_TESTS=ON."""
     _replace_tree(proj_root / 'test' / 'integration', staging_dir / 'tests')
 
 

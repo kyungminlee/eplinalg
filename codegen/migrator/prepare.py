@@ -12,8 +12,8 @@ file and the upstream fingerprint is unchanged, the stage is skipped.
 Pass ``rebuild=True`` to force a clean re-stage.
 
 This module is the input side of the pipeline reshape described in
-``doc/archive/refactor-20260509.md``. Phase A wires it as a no-op-by-default CLI
-command; subsequent phases route migration to read from the staged tree.
+``doc/archive/refactor-20260509.md``: ``pipeline.run_migration`` calls
+``prepare_recipe`` first and migrates from the staged tree.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from pathlib import Path
 
 from .cli_common import recipe_project_root
 from .config import RecipeConfig, load_recipe
+from .fortran.lex import _FORTRAN_OP_RE, _STRING_SPLIT_RE
 
 
 STAMP_NAME = '.prepared.stamp'
@@ -51,11 +52,6 @@ _BARE_LITERAL_RE = re.compile(
 _INTEGER_PARAM_DECL_RE = re.compile(
     r'^\s*INTEGER\b.*\bPARAMETER\b.*::', re.IGNORECASE
 )
-_FORTRAN_OP_RE = re.compile(
-    r'\.\s*(EQ|NE|LT|GT|LE|GE|AND|OR|NOT|TRUE|FALSE|EQV|NEQV)\s*\.',
-    re.IGNORECASE,
-)
-_STRING_SPLIT_RE = re.compile(r"('(?:[^']|'')*'|\"(?:[^\"]|\"\")*\")")
 
 
 def _normalize_kind8_literals_in_segment(seg: str) -> str:

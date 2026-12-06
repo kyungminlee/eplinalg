@@ -1,6 +1,6 @@
 """CLI entry point for the general-purpose migration pipeline.
 
-Usage (from the src/ directory):
+Usage (from the repository root):
     uv run python -m migrator migrate  codegen/recipes/blas.yaml output/ --target kind16
     uv run python -m migrator verify   output/
     uv run python -m migrator build    codegen/recipes/blas.yaml output/ --target kind16
@@ -623,15 +623,16 @@ def cmd_run(args):
     print('=' * 60)
     print('  Step 4: Build (CMake)')
     print('=' * 60)
-    rc_build = _run_build(
+    # _run_build returns None; a configure/build failure exits the process.
+    _run_build(
         recipe=args.recipe,
         output_dir=output_dir,
         target_mode=target_mode,
         project_root=args.project_root,
         fc=args.fc,
-    ) or 0
+    )
 
-    return rc_build or rc_verify or rc_diverge
+    return rc_verify or rc_diverge
 
 
 

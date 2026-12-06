@@ -482,7 +482,7 @@ def migrate_file_to_string(src_path: Path, rename_map: dict[str, str],
         migrated = _migrate_with_facts(source, ext, ctx, facts)
     elif ext in ('.f', '.for', '.h'):
         migrated = migrate_fixed_form(source, ctx)
-    elif ext in ('.f90', '.f95', '.F90'):
+    elif ext in ('.f90', '.f95'):
         migrated = migrate_free_form(source, ctx)
     else:
         return None
@@ -588,7 +588,7 @@ def _migrate_with_facts(source: str, ext: str, ctx: MigrationContext,
         # KIND. Catches `1.0D+0` / `1.0e0` / `0.0` style literals.
         if re.search(r'(?<![\[\d])\d+\.\d*[DdEe][+-]?\d+', source):
             has_real_literals = True
-    if ext in ('.f90', '.f95', '.F90'):
+    if ext in ('.f90', '.f95'):
         return migrate_free_form(source, file_ctx, nuke_mf_params=False)
     return migrate_fixed_form(source, file_ctx,
                               has_float_types=has_float_types,
