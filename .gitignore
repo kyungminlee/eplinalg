@@ -22,6 +22,12 @@ extern/openblas/
 /*.kind*.json
 /*.multifloats.json
 
+# Generated precision reports (scripts/precision_report.py,
+# scripts/result_report.py). No longer tracked: they went stale between
+# regenerations. Write them under build/ instead.
+/test/integration/REPORT.md
+/test/integration/RESULT.md
+
 # Work directories (migration output)
 work/
 output/

@@ -190,7 +190,9 @@ for the full configure/build/test/release workflow.
   the previously-persistent `pzdbtrsv` `MPI_Finalize` crash was
   closed by extending the upstream `PDDBTRS`/`PZDBTRS` `LWMIN`
   override to the `*trsv` oracle call site (commit `eec88b3`).
-  See `test/integration/REPORT.md` for the per-target breakdown.
+  For the per-target breakdown, run the tests and then
+  `python scripts/precision_report.py <staged>/build/precision_reports --out <staged>/build/REPORT.md`
+  from this checkout (the report is generated, not checked in).
 - MUMPS builds for all six extended arithmetics (q/x, e/y, m/w) plus
   the genuine dz/sc solvers, and passes a 774-configuration solver
   sweep (arithmetics × orderings × ICNTL options × np ≤ 4, MPFR
