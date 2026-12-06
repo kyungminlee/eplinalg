@@ -176,10 +176,11 @@ def recipe_project_root(recipe_path: Path) -> Path:
     """Default project root inferred from a recipe path.
 
     Recipes live at ``<root>/codegen/recipes/<name>.yaml``, three
-    levels below the repo root. The path is used as given — callers
-    that want symlink resolution resolve before calling.
+    levels below the repo root. The path is resolved first, so a
+    relative recipe path (``blas.yaml`` from inside the recipes
+    directory) yields the same root as an absolute one.
     """
-    return recipe_path.parent.parent.parent
+    return recipe_path.resolve().parent.parent.parent
 
 
 def migrator_project_root() -> Path:
