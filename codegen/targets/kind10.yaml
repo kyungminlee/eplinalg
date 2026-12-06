@@ -31,3 +31,13 @@ c_interop:
   mpi_sum_real: MPI_SUM
   mpi_sum_complex: MPI_SUM
   header_mode: typedef
+
+# C types for the generated MUMPS C-interface headers
+# (codegen/migrator/mumps_c_headers.py). real_name / complex_name are the
+# typedef names C callers see; real_ctype is what the real one aliases.
+mumps_c:
+  description: "x87 80-bit long double (REAL/COMPLEX(KIND=10))"
+  guard: MUMPS_LONG_DOUBLE_TYPES
+  real_name: mumps_long_double
+  real_ctype: "long double"
+  complex_name: mumps_long_double_complex

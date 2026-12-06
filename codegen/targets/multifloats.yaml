@@ -187,3 +187,13 @@ c_interop:
   mpi_module: multifloats_mpi_f
   header_mode: include
   header: multifloats_bridge.h
+
+# C types for the generated MUMPS C-interface headers
+# (codegen/migrator/mumps_c_headers.py). real_name / complex_name are the
+# typedef names C callers see; real_ctype is what the real one aliases.
+mumps_c:
+  description: "double-double multifloats (TYPE(real64x2)/TYPE(cmplx64x2))"
+  guard: MUMPS_FLOAT64X2_TYPES
+  real_name: mumps_float64x2
+  real_ctype: "struct { double limbs[2]; }"
+  complex_name: mumps_complex64x2

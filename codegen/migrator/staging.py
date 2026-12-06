@@ -14,6 +14,7 @@ from .cli_common import (
     parser_args, route_sources, target_name,
 )
 from .libseq_patch import patch_libseq_mpi_f
+from .mumps_c_headers import write_mumps_c_headers
 from .pipeline import classify_recipe_symbols, run_migration
 from .prepare import prepare_recipe, run_prepare
 
@@ -262,10 +263,9 @@ _STD_DIRS: list[tuple[str, str, str | None]] = [
     # MUMPS upstream src/ + include/. The recipe (which is fortran-
     # only) skips every *MUMPS_C / MUMPS_C_TYPES header and every
     # *.c file, so the migrated qxmumps archive ships without a C
-    # interface. tests/mumps's C-bridge build re-uses upstream
-    # mumps_c.c (compiled twice with quad-precision type overrides
-    # supplied from tests/mumps/c/include/, see B2 in
-    # tests/mumps/TODO.md), plus mumps_common.c, mumps_addr.c, and
+    # interface. The C-bridge build re-uses upstream mumps_c.c
+    # (compiled twice with extended-precision type overrides from the
+    # generated _mumps_c_include/, see mumps_c_headers.py), plus mumps_common.c, mumps_addr.c, and
     # the IO/save/thread/metis/pord/scotch helpers, all of which are
     # type-agnostic and compile verbatim. Staging the whole src/
     # tree (including the .F siblings we don't need here) is
@@ -763,6 +763,12 @@ def cmd_stage(args):
     mpiseq_dst = staging_dir / '_mpiseq_src' / 'mpi.f'
     if mpiseq_dst.is_file():
         patch_libseq_mpi_f(mpiseq_dst)
+
+    # MUMPS C-interface headers for this target, derived from the upstream
+    # headers staged just above so the struct layout always matches the
+    # bridge that gets compiled.
+    if 'mumps' in staged_list.split(';'):
+        write_mumps_c_headers(staging_dir, target_mode)
 
     # Fail loudly if a case-insensitive rename corrupted any shared C struct
     # layout (raises SystemExit on violation; see the guard's docstring).

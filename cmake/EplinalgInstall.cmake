@@ -559,9 +559,10 @@ endif()
 #   1. ``_mumps_upstream_include/*.h`` — upstream's dmumps_c.h,
 #      zmumps_c.h, dmumps_struc.h, mumps_compat.h and the plain-
 #      ``double`` mumps_c_types.h (extended, not overwritten, below).
-#   2. ``tests/mumps/c/include/mumps_int_def.h`` — fixed 32-bit
-#      MUMPS_INT stub (upstream's is generated from a .in template).
-#   3. ``tests/mumps/target_${TARGET_NAME}/c/include/*.h`` — the
+#   2. ``_mumps_c_include/mumps_int_def.h`` — upstream's 32-bit
+#      ``mumps_int_def32_h.in`` (upstream's build generates the header).
+#   3. the rest of ``_mumps_c_include/`` (generated at stage time by
+#      codegen/migrator/mumps_c_headers.py) — the
 #      standalone wrappers ``qmumps_c.h`` / ``xmumps_c.h`` (each carries
 #      its own widened widths inline; a consumer ``#include <qmumps_c.h>``
 #      needs only layers 1-2 for mumps_compat.h / mumps_int_def.h) plus
@@ -575,12 +576,8 @@ if(NOT BASELINE_BUILD AND TARGET ${LIB_PAIR_PREFIX}mumps)
             DESTINATION include/mumps
             FILES_MATCHING PATTERN "*.h")
     endif()
-    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/mumps/c/include/mumps_int_def.h)
-        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/tests/mumps/c/include/mumps_int_def.h
-            DESTINATION include/mumps)
-    endif()
-    if(IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests/mumps/target_${TARGET_NAME}/c/include)
-        install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests/mumps/target_${TARGET_NAME}/c/include/
+    if(IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/_mumps_c_include)
+        install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/_mumps_c_include/
             DESTINATION include/mumps
             FILES_MATCHING PATTERN "*.h")
     endif()

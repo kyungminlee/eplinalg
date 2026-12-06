@@ -68,6 +68,9 @@ class TargetMode:
     c_mpi_module: Optional[str] = None        # 'multifloats_mpi_f' / 'quad_mpi_f'
     c_header_mode: Optional[str] = None       # 'typedef' or 'include'
     c_header: Optional[str] = None            # 'multifloats_bridge.h'
+    # C typedefs for the generated MUMPS C headers (mumps_c_headers.py):
+    # description / guard / real_name / real_ctype / complex_name.
+    mumps_c: Optional[dict] = None
 
     @property
     def is_kind_based(self) -> bool:
@@ -172,4 +175,5 @@ def _load_target_yaml(path: Path) -> TargetMode:
         c_mpi_module=c.get('mpi_module'),
         c_header_mode=c.get('header_mode'),
         c_header=c.get('header'),
+        mumps_c=d.get('mumps_c'),
     )

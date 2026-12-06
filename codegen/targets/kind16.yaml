@@ -49,3 +49,13 @@ c_interop:
   mpi_min_complex: MPI_XX_AMN
   mpi_module: quad_mpi_f
   header_mode: typedef
+
+# C types for the generated MUMPS C-interface headers
+# (codegen/migrator/mumps_c_headers.py). real_name / complex_name are the
+# typedef names C callers see; real_ctype is what the real one aliases.
+mumps_c:
+  description: "__float128 (REAL/COMPLEX(KIND=16))"
+  guard: MUMPS_FLOAT128_TYPES
+  real_name: mumps_float128
+  real_ctype: "__float128"
+  complex_name: mumps_float128_complex

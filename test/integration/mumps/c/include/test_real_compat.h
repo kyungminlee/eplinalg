@@ -4,9 +4,9 @@
  *
  * The C tests (test_*_c_basic.c, test_*_c_sym.c) need a real type wide
  * enough to interoperate with the migrated bridge's typedef of
- * DMUMPS_REAL.  Each precision target ships its own
- * tests/mumps/target_<TARGET_NAME>/c/include/mumps_c_types.h that
- * defines DMUMPS_REAL appropriately:
+ * DMUMPS_REAL.  The generated <prefix>mumps_c.h (staged under
+ * _mumps_c_include/, see codegen/migrator/mumps_c_headers.py)
+ * defines the real type per target:
  *
  *   kind16       — __float128
  *   kind10       — long double
