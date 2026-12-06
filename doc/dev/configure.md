@@ -28,6 +28,7 @@ OpenMPI/MPICH builds are convenience validation.
 |---|---|---|
 | `MIGRATOR_BUILD_TESTS` | `ON` | build the differential-precision test suite (`tests/`, adds ctest targets) |
 | `MUMPS_LIBSEQ_RELEASE` | `OFF` | build the sequential libmpiseq release: tag MPI-dependent archives `-seq` instead of `-<mpi>`, force PT-Scotch off, install libmpiseq |
+| `MUMPS_SCALAPACK_LIBRARY` | found by `find_library` | path to a system double-precision ScaLAPACK for the genuine `dzmumps`/`scmumps` solvers; used only when the in-tree parallel stack is not built |
 
 Target/prefix configuration is not a cache option — it comes from the
 staging step (`--target`) via the generated target-config file in the

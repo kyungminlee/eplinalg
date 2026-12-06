@@ -20,7 +20,9 @@ Usage:
 
 By default, the manifest is written to
     codegen/recipes/mumps/keep-kind.manifest
-Re-run this script whenever the MUMPS source tree is updated.
+Re-run this script whenever the MUMPS source tree is updated, then run
+``mumps_sweep_keep_kind_calls.py --append``: this script rewrites the whole
+manifest and drops the call-site section that the second script appends.
 """
 
 import argparse

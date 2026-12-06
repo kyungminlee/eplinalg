@@ -1,4 +1,4 @@
-# libmpiseq — sequential MPI stub from MUMPS 5.8.2 upstream (libseq),
+# libmpiseq — sequential MPI stub from MUMPS 5.9.1 upstream (libseq),
 # extended with first-party stubs for the extended-precision stack.
 #
 # Provides single-process implementations of the MPI / BLACS /

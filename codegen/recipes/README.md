@@ -50,7 +50,12 @@ Regenerate after any MUMPS upstream bump:
 
 ```
 python scripts/mumps_sweep_keep_kind.py
+python scripts/mumps_sweep_keep_kind_calls.py --append
 ```
+
+The first command rewrites the whole manifest, dropping the call-site
+section at its end; the second re-appends that section, so it must always
+follow.
 
 **Shared files are not in the manifest.** Un-prefixed files
 (e.g. `tools_common.F`, `mumps_load.F`, `lr_stats.F`) are linked into all

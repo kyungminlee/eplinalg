@@ -1,6 +1,6 @@
 C  Per-precision ScaLAPACK stub forwarders for libmpiseq.
 C
-C  Upstream's extern/MUMPS_5.8.2/libseq/mpi.f provides single-process
+C  Upstream's extern/MUMPS_5.9.1/libseq/mpi.f provides single-process
 C  "should not be called" stubs only for the D-prefixed ScaLAPACK
 C  symbols (PDGETRF / PDGETRS / PDPOTRF / PDPOTRS / PDTRTRS). The
 C  migrated qmumps / xmumps (kind16) and emumps / ymumps (kind10)

@@ -470,7 +470,7 @@ macro(_eplinalg_mumps_ptscotch)
     # symbols by their _mumps names and resolves them from libscotch_mumps
     # at link (upstream's -lptscotch -lscotch model). It is genuinely
     # MPI-tied, so it is gated on MPI and installs -${MPI_TAG}-tagged
-    # (_MPI_DEPENDENT_LIBS below); the libseq column keeps it off. Turning
+    # (see _install_ptscotch_package in EplinalgInstall.cmake); the libseq column keeps it off. Turning
     # this on plus -Dptscotch on the MUMPS runtime activates the
     # ICNTL(28)=2 + ICNTL(29)=1 distributed-analysis path, complementing
     # the sequential ICNTL(7)=3 Scotch that libscotch already serves.

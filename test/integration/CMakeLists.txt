@@ -1,5 +1,5 @@
 # Top-level test directory — added by cmake/CMakeLists.txt when
-# BUILD_TESTING=ON. Each library has its own subdir; we only descend
+# MIGRATOR_BUILD_TESTS=ON. Each library has its own subdir; we only descend
 # into ones whose precision library was actually built (i.e., the
 # library was migrated for this target) AND whose CMakeLists.txt
 # exists in the staging copy.

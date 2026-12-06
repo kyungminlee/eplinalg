@@ -372,5 +372,5 @@ jobs:
             tar xzf kind16-gfortran-15-openmpi-linux-x86_64.tar.gz -C /usr/local
             ```
 
-            Libraries are compiler-tagged (e.g. `libqblas-gfortran-15.a`).
+            Libraries are compiler-tagged (e.g. `libqxblas-gfortran-15.a`).
             Fortran modules are in `lib/fmod/<mod-tag>/`.

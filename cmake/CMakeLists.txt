@@ -844,7 +844,7 @@ endif()
 # typed q/x solvers, the C bridge, and the genuine dz/sc solvers.
 include(${CMAKE_CURRENT_SOURCE_DIR}/EplinalgMumps.cmake)
 
-# 10. libmpiseq — sequential MPI stub from MUMPS 5.8.2 upstream, a
+# 10. libmpiseq — sequential MPI stub from MUMPS 5.9.1 upstream, a
 # standalone library under runtime/ like the multifloats-mpi and
 # quad-mpi bridges. Its CMakeLists (runtime/mpiseq/) holds the full
 # ABI-matching story; the first-party stub sources live next to it.

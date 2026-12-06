@@ -595,19 +595,19 @@ if(NEEDS_MULTIFLOATS)
     # way the header-only C++ core is). A find_package consumer therefore has
     # to link libmultifloatsf itself, so it must be installed as its own
     # package. The FetchContent'd multifloats sub-build gates its own install
-    # off (MULTIFLOATSF_INSTALL_PRECOMPILED_MOD, and it is EXCLUDE_FROM_ALL),
-    # so we install the target from here. Non-MPI, clean interface (PRIVATE
+    # off (MULTIFLOATSF_INSTALL_PRECOMPILED_MOD), so we install the target
+    # from here. Non-MPI, clean interface (PRIVATE
     # includes only), so no DEPENDS / MPI tag. Built on demand as a link
     # dependency of the m/w targets (which ARE in ALL), so the archive exists
-    # by install time despite EXCLUDE_FROM_ALL.
+    # by install time.
     # The C++ double-double *core* ``multifloats`` (extern "C" adddd / cadddd /
     # sindd / csqrtdd … from multifloats_math.cc) is a genuine link dependency:
     # the Fortran module procedures in libmultifloatsf call straight into these
     # C-ABI functions, and they are NOT baked into any m/w archive (only
     # header-instantiated template ops are). The FetchContent'd sub-build already
     # installs it as package ``multifloats`` under namespace ``multifloats::``
-    # (add_subdirectory EXCLUDE_FROM_ALL excludes it from the default *build*
-    # target, but the sub-build's install() rules still run), so we do NOT
+    # (it is add_subdirectory'd without EXCLUDE_FROM_ALL for exactly this
+    # reason; see CMakeLists.txt), so we do NOT
     # re-install it here — doing so would place ``multifloats`` in a second
     # export set and break install(EXPORT multifloatsfTargets), which requires
     # its dependency to live in exactly one. We only wire multifloatsf's Config
