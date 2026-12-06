@@ -80,18 +80,20 @@ class TargetMode:
         return self.module_type_names | self.module_constant_names | self.module_generic_names
 
 
-def load_target(name_or_path: str, project_root: Path | None = None) -> TargetMode:
+def load_target(name_or_path: str) -> TargetMode:
     """Load a TargetMode from a YAML file or built-in name.
+
+    Named targets belong to the migrator, not to the tree being migrated:
+    they are always read from this checkout's codegen/targets/, and the
+    CLI's --project-root does not move them.
 
     Resolution order:
       1. If name_or_path is a path to an existing .yaml file, load it directly.
-      2. Look for codegen/targets/{name_or_path}.yaml relative to project_root.
+      2. Look for codegen/targets/{name_or_path}.yaml.
       3. If name_or_path is a bare integer (e.g. "16"), try codegen/targets/kind{n}.yaml.
     """
-    if project_root is None:
-        # Default: repo root is two levels up from this file
-        # (codegen/migrator/target_mode.py → repo root)
-        project_root = Path(__file__).resolve().parent.parent.parent
+    # codegen/migrator/target_mode.py → repo root is three levels up
+    project_root = Path(__file__).resolve().parent.parent.parent
 
     # 1. Direct path
     p = Path(name_or_path)

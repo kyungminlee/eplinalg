@@ -395,7 +395,11 @@ def _add_recipe_arg(p):
     p.add_argument('recipe', type=Path, help='Recipe YAML file')
 
 def _add_project_root_arg(p):
-    p.add_argument('--project-root', type=Path, default=None)
+    p.add_argument('--project-root', type=Path, default=None,
+                   help='Directory that recipe source paths and '
+                        'build/staged-sources are resolved against '
+                        '(default: this checkout). Targets are always '
+                        "read from the migrator's own codegen/targets/")
 
 def build_parser():
     parser = argparse.ArgumentParser(
