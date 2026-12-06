@@ -212,6 +212,7 @@ _CMAKE_GLUE_FILES = (
     'EplinalgPrivatizeGateCheck.cmake',
     'FortranCompiler.cmake',
     'DetectExtendedPrecision.cmake',
+    'CheckMpiReal16.cmake',
 )
 
 # Repo-root files that ride along: ``CMakePresets.json`` so users can

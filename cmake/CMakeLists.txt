@@ -423,6 +423,12 @@ endif()
 # the quad analogue of the multifloats bridge, but plain C (no C++, no
 # FetchContent, no custom datatypes).
 if(NEEDS_QUAD_MPI)
+    # Fail at configure, not mid-compile, on an MPI without the two
+    # 16-byte datatypes every kind16 MPI source uses.
+    if(MPI_C_FOUND)
+        include(${CMAKE_CURRENT_SOURCE_DIR}/CheckMpiReal16.cmake)
+        check_mpi_real16()
+    endif()
     # quad_mpi / quad_mpi_f — first-party MPI bridge for the kind16
     # (__float128) arithmetic, a standalone library under runtime/ with its
     # own CMakeLists.txt defining both targets. staging.py copies

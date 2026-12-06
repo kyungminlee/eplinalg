@@ -48,5 +48,4 @@ c_interop:
   mpi_min_real: MPI_QQ_AMN
   mpi_min_complex: MPI_XX_AMN
   mpi_module: quad_mpi_f
-  needs_mpi_check: true
   header_mode: typedef

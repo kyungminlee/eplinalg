@@ -95,13 +95,6 @@ def migrate_blacs_c_directory(src_dir: Path, output_dir: Path,
     if bdef_path.exists():
         patch_bdef_header(bdef_path, target_mode, template_vars)
 
-
-    # Generate MPI datatype availability check when the target requires
-    # stock MPI datatypes that may not be universally available (e.g.
-    # MPI_REAL16 / MPI_COMPLEX32 for KIND=16).
-    if target_mode.c_needs_mpi_check:
-        generate_mpi_real16_check(output_dir)
-
     return {
         'cloned': cloned,
         'divergences': [],
@@ -203,48 +196,3 @@ void BI_{rp}vmcopy(Int m, Int n, {real_type} *A, Int lda, {real_type} *buff);
     text = _insert_after(text, upcase_marker, upcase_block)
 
     bdef_path.write_text(text)
-
-
-def generate_mpi_real16_check(output_dir: Path) -> None:
-    """Generate a CMake module that verifies MPI_REAL16 support."""
-    cmake = """\
-# CheckMpiReal16.cmake — Verify that the MPI implementation provides
-# MPI_REAL16 and MPI_COMPLEX32, which are required by the migrated
-# quad-precision BLACS routines.
-#
-# Usage:
-#   include(CheckMpiReal16)
-#   check_mpi_real16()          # FATAL_ERROR if unsupported
-#
-# After a successful check the cache variable HAVE_MPI_REAL16 is set.
-
-include(CheckCSourceCompiles)
-
-function(check_mpi_real16)
-    find_package(MPI REQUIRED COMPONENTS C)
-
-    set(CMAKE_REQUIRED_INCLUDES  ${MPI_C_INCLUDE_DIRS})
-    set(CMAKE_REQUIRED_LIBRARIES ${MPI_C_LIBRARIES})
-    set(CMAKE_REQUIRED_FLAGS     ${MPI_C_COMPILE_FLAGS})
-
-    check_c_source_compiles("
-        #include <mpi.h>
-        int main(void) {
-            MPI_Datatype dt_real = MPI_REAL16;
-            MPI_Datatype dt_cplx = MPI_COMPLEX32;
-            (void)dt_real; (void)dt_cplx;
-            return 0;
-        }
-    " HAVE_MPI_REAL16)
-
-    if(NOT HAVE_MPI_REAL16)
-        message(FATAL_ERROR
-            "The MPI implementation does not provide MPI_REAL16 / MPI_COMPLEX32. "
-            "Quad-precision BLACS requires an MPI library built with 128-bit real "
-            "support (e.g. OpenMPI or MPICH compiled with __float128 enabled).")
-    endif()
-
-    set(HAVE_MPI_REAL16 ${HAVE_MPI_REAL16} PARENT_SCOPE)
-endfunction()
-"""
-    (output_dir / 'CheckMpiReal16.cmake').write_text(cmake)

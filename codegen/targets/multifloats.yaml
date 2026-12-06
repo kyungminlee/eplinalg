@@ -185,6 +185,5 @@ c_interop:
   # migrator; now target-driven so KIND targets (kind16 -> quad_mpi_f)
   # can supply their own support module the same way.
   mpi_module: multifloats_mpi_f
-  needs_mpi_check: false
   header_mode: include
   header: multifloats_bridge.h

@@ -30,5 +30,4 @@ c_interop:
   mpi_complex: MPI_C_LONG_DOUBLE_COMPLEX
   mpi_sum_real: MPI_SUM
   mpi_sum_complex: MPI_SUM
-  needs_mpi_check: false
   header_mode: typedef
