@@ -412,7 +412,7 @@ def _route_manifest_sources(files: list[Path], config, target_mode,
     LA_CONSTANTS / LA_XISNAN pair are dropped entirely.
 
     The routing chain itself lives in :func:`cli_common.route_sources`,
-    shared with ``cmd_build``. What is left here is the staging half of
+    once shared with the removed ``cmd_build``. What is left here is the staging half of
     that call — the fuller ``force_common`` match, the own-LA-pair and
     rename-target routes, and ``copy_files`` going to COMMON. The
     ``route_sources`` docstring explains why each differs from

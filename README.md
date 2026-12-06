@@ -111,8 +111,7 @@ upstream-bug catalogues.
 
 ```
 migrator migrate   <recipe> <out>   # migrate source files only
-migrator build     <recipe> <out>   # generate CMake + build one library
-migrator run       <recipe> <work>  # full: migrate + build + verify
+migrator run       <recipe> <work>  # migrate + diverge + verify for one recipe
 migrator stage     <dir>            # migrate all libraries into a unified CMake tree
 migrator diverge   <recipe>         # report s/d vs c/z divergences
 migrator verify    <out>            # post-migration verification

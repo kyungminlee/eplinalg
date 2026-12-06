@@ -14,11 +14,8 @@
 # precision. The compile definitions are kept for any preprocessed
 # source that wants a capability macro.
 #
-# Two CMake driver paths include this file:
-#   - cmake/CMakeLists.txt           (shared, used by ``migrator stage``)
-#   - the generated per-library CMakeLists from ``migrator run``
-#     (``_generate_cmake`` in codegen/migrator/cmake_gen.py — copies this
-#     file alongside).
+# Included by cmake/CMakeLists.txt, which ``migrator stage`` copies into
+# the staged tree together with this file.
 include_guard(GLOBAL)
 
 include(CheckFortranSourceCompiles)

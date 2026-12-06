@@ -104,7 +104,6 @@ dependencies; higher-level modules (`pipeline`, `staging`,
 | `privatize.py` | Post-migration `ep_` symbol privatization of the family-independent `_common` archives — the MKL-coexistence mechanism. |
 | `pbcharshim.py` + `PBcharshim.h` | Hidden-CHARACTER-length ABI bridge: per-callback C trampolines for the `PBTYP_T` function-pointer tables. |
 | `libseq_patch.py` | MUMPS libseq `mpi.f` staging patch (extended-datatype cases in `MUMPS_COPY`). |
-| `cmake_gen.py` | CMake project generation for the single-library `build` path (pure string templating). |
 | `cli_common.py` | Shared CLI helpers (target-mode construction, parser selection) used by both `__main__` and `staging`. |
 | `prefix_classifier.py` | The empirical S/D/C/Z family-discovery engine. `_find_families_single_pass` (lines 215-280) iterates **every** position in each upstream symbol where a precision letter could sit, then groups symbols by tagged-pattern equivalence. **Position-agnostic by construction**: as long as both the S-version and D-version of a name (or C and Z) exist in the symbol universe, the family is discovered regardless of where the precision letter sits. This is why `BLAS_SGBMV_X` ↔ `BLAS_DGBMV_X` (precision letter at position 5) renames cleanly without special handling — see `codegen/recipes/lapack.yaml`'s declared `xblas` dep. |
 | `intrinsics.py` | Pure-data lookup table: `INTRINSIC_MAP` (~250 entries) maps type-specific intrinsic names (`DABS`, `DCONJG`, `DSQRT`, …) to their generic equivalents and flags whether a `KIND=…` argument is needed at the call site. Updated whenever a new generic appears in modern Fortran. |
@@ -209,8 +208,7 @@ Instead, `migrator stage` copies the unified top-level
 `CMakeLists.txt` (and its helper modules) from the repo's `cmake/`
 directory into the staging tree, plus a generated
 `target_config.cmake` that sets the prefix, type names, and
-MPI-datatype symbols. (`_generate_cmake`, in `cmake_gen.py`, serves
-only the single-library `build` subcommand.)
+MPI-datatype symbols.
 
 The shared infrastructure lives in `cmake/CMakeLists.txt` (~870
 lines) and `cmake/FortranCompiler.cmake` (~410 lines). The major

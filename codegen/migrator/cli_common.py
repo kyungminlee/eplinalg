@@ -94,7 +94,12 @@ def route_sources(files, target_mode, config, independent, *, rel,
     5. ``config.copy_files``, when ``copy_files_to='common'``.
     6. everything else → precision.
 
-    Callers differ in four ways, each one a parameter:
+    The single-library ``cmd_build`` named below was removed together
+    with its generated CMake project; ``cmd_stage`` is now the only
+    caller. The keyword defaults are what ``cmd_build`` used and are
+    still pinned by ``test/unit/test_route_sources.py``.
+
+    Callers differed in four ways, each one a parameter:
 
     ``rel``
         Formats a :class:`Path` into the manifest spelling. ``cmd_stage``

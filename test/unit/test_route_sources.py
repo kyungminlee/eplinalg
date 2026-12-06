@@ -8,6 +8,9 @@ order and (b) each of those four deltas — a silent change to either
 re-files sources between ``*_common`` and the precision archive, which
 the byte-identity gate can only catch after the fact.
 
+``cmd_build`` has since been removed; ``cmd_stage`` is the only caller.
+The tests that name ``cmd_build`` pin the keyword defaults it used.
+
 The chain, highest priority first: ``force_common`` → ``precision_stems``
 → ``copy_files`` (when routed to precision) → ``independent`` →
 ``copy_files`` (when routed to common) → precision. Foreign LA helper
