@@ -14,7 +14,7 @@ extended-precision library and through Netlib source compiled with
 `scripts/precision_report.py`.
 
 The overlay-vs-migrated test scheme (epblas-parallel, epblas-openblas) moved
-to the [epblas-parallel](../../epblas-parallel/) sibling repo along with the
+to the [epblas-parallel](https://github.com/kyungminlee/epblas-parallel) repo along with the
 overlays themselves.
 
 ## Migrated vs Netlib reference @ KIND=16 (differential precision)
@@ -43,7 +43,7 @@ pass      = max_rel_err <= tolerance
 | `pblas/` | **61** across `level1/`, `level2/`, `level3/` | serial quad BLAS on global matrix | Distributed; BLACS process grids |
 | `pbblas/` | **20** | PBBLAS ref | Distributed pbblas |
 | `scalapack/` | **178** under `auxiliary/`, `eigenvalue/`, `factorization/`, `linear_solve/` | serial quad LAPACK on global matrix | Distributed |
-| `mumps/` | **25** under `fortran/` and `c/` | `refmumps_quad` (sparse direct) | Both Fortran and C entrypoints |
+| `mumps/` | **36** drivers (65 ctest entries with the `_seq` variants) under `fortran/` and `c/` | `refmumps_quad` (sparse direct) | Both Fortran and C entrypoints |
 
 Plus infrastructure:
 
@@ -264,16 +264,16 @@ Theoretical ceilings per target:
 | Aggregate precision JSON → Markdown | `uv run scripts/precision_report.py` |
 
 For the overlay-vs-migrated test suite (epblas-parallel, epblas-openblas),
-see [epblas-parallel/tests/](../../epblas-parallel/tests/).
+see `tests/` in [epblas-parallel](https://github.com/kyungminlee/epblas-parallel).
 
 ## Quick mental model
 
 - **precision tests** = migrated vs Netlib@KIND=16, all 9 library
   domains, JSON-aggregated via `precision_report.py`. Lives here.
 - **overlay tests** = hand-written kernels vs migrated baseline at
-  the same precision. Lives in `../../epblas-parallel/tests/`.
+  the same precision. Lives in `tests/` of [epblas-parallel](https://github.com/kyungminlee/epblas-parallel).
 
 ## Related docs
 
-- `../../epblas-parallel/doc/optimization-findings.md` — overlay perf findings
+- `doc/optimization-findings.md` in [epblas-parallel](https://github.com/kyungminlee/epblas-parallel) — overlay perf findings
 - `../../scripts/precision_report.py` — aggregates per-test JSON reports across domains
