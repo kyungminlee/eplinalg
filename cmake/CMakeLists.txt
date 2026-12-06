@@ -173,6 +173,11 @@ if(MPI_LIB_TAG AND NOT "${MPI_LIB_TAG}" STREQUAL "${MPI_TAG}")
 endif()
 
 # ── Multifloats (conditional) ────────────────────────────────────────
+# The one multifloats version eplinalg is developed against. It is the default
+# for both the binary-release path (MULTIFLOATS_VERSION) and the FetchContent
+# source build (MULTIFLOATS_GIT_TAG). Bump as releases land.
+set(_mf_pinned "v0.13.0")
+
 # _multifloats_use_binary_release() — default acquisition path. Downloads the
 # upstream multifloats binary release and wires up the same two targets the
 # source build produced, so nothing downstream changes:
@@ -196,7 +201,6 @@ macro(_multifloats_use_binary_release)
     include(CheckFortranSourceCompiles)
 
     # 1. Resolve the release version.
-    set(_mf_pinned "v0.8.2")   # latest known good — bump as releases land
     if(NOT DEFINED MULTIFLOATS_VERSION OR MULTIFLOATS_VERSION STREQUAL "")
         set(MULTIFLOATS_VERSION "${_mf_pinned}"
             CACHE STRING "multifloats binary-release tag ('latest' to auto-resolve)")
@@ -386,7 +390,8 @@ if(NEEDS_MULTIFLOATS)
             # v0.6.0 is the floor: earlier tags leak ${CMAKE_SOURCE_DIR}
             # include paths when add_subdirectory'd (upstream issue #23) and
             # are not supported here.
-            set(MULTIFLOATS_GIT_TAG "v0.6.0"
+            # The default is the same pin the binary-release path uses.
+            set(MULTIFLOATS_GIT_TAG "${_mf_pinned}"
                 CACHE STRING "Git tag/branch/commit for multifloats (>= v0.6.0)")
             message(STATUS "Fetching multifloats from ${MULTIFLOATS_GIT_REPO} (${MULTIFLOATS_GIT_TAG})")
             FetchContent_Declare(multifloats_fetch

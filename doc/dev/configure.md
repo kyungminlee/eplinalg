@@ -39,7 +39,7 @@ staging tree.
 Three modes, selected in `cmake/CMakeLists.txt`:
 
 1. **Default — upstream binary release.** Downloads the pinned
-   multifloats release (currently `v0.8.2`) and uses its non-LTO static
+   multifloats release (currently `v0.13.0`) and uses its non-LTO static
    library; the Fortran module is compiled from the release's
    pre-expanded source as an eplinalg-owned target.
    - `MULTIFLOATS_VERSION` — release tag; `latest` resolves live via the
