@@ -318,19 +318,19 @@ def test_intrinsic_dimag_to_aimag(mf):
 def test_intrinsic_dconjg_to_conjg(mf):
     src = "      Y = DCONJG(Z)"
     out = replace_intrinsic_calls(src, mf)
-    assert 'CONJG(Z)' in out
+    assert out == '      Y = CONJG(Z)'
 
 
 def test_intrinsic_dabs_to_abs(mf):
     src = "      Y = DABS(X)"
     out = replace_intrinsic_calls(src, mf)
-    assert 'ABS(X)' in out
+    assert out == '      Y = ABS(X)'
 
 
 def test_intrinsic_dcos_to_cos(mf):
     src = "      Y = DCOS(X)"
     out = replace_intrinsic_calls(src, mf)
-    assert 'COS(X)' in out
+    assert out == '      Y = COS(X)'
 
 
 # ---------------------------------------------------------------------------
@@ -600,14 +600,14 @@ SYNTHETIC_LAPACK_F_OPENMP = """\
       DOUBLE PRECISION X(*)
 *     ..
 *     .. Parameters ..
-      DOUBLE PRECISION ONE, ZERO
-      PARAMETER (ONE=1.0D+0, ZERO=0.0D+0)
+      DOUBLE PRECISION ONE, ZERO, THRESH
+      PARAMETER (ONE=1.0D+0, ZERO=0.0D+0, THRESH=0.25D+0)
 *     ..
 *     .. Local Scalars ..
       INTEGER I
 *     ..
       DO 10 I = 1, N
-          X(I) = ZERO
+          X(I) = ZERO + THRESH
    10 CONTINUE
       RETURN
       END
@@ -631,12 +631,9 @@ def test_param_assignment_lands_below_implicit_none_with_openmp_directive(mf):
         return -1
 
     implicit_idx = first_index(lambda l: l.lstrip().upper().startswith('IMPLICIT NONE'))
-    # Match either a literal assignment (``ONE = real64x2(...)``) or the
-    # known-constant rename (``DD_ONE = ...``); the migrator may emit
-    # either depending on whether the constant is in its known table.
-    assignment_idx = first_index(
-        lambda l: l.lstrip().startswith(('ONE =', 'ZERO =', 'DD_ONE =', 'DD_ZERO ='))
-    )
+    # ONE and ZERO are known constants and are dropped; THRESH is not in
+    # the known table, so its PARAMETER becomes an executable assignment.
+    assignment_idx = first_index(lambda l: l.lstrip().startswith('THRESH ='))
     openmp_if_idx = first_index(lambda l: l.lstrip().startswith('#if defined(_OPENMP)'))
     openmp_endif_idx = first_index(lambda l: l.lstrip().startswith('#endif'))
 
@@ -647,14 +644,13 @@ def test_param_assignment_lands_below_implicit_none_with_openmp_directive(mf):
     # (Fortran allows USE + #if-guarded USE before IMPLICIT NONE).
     assert openmp_if_idx < implicit_idx
     assert openmp_endif_idx < implicit_idx
-    # The converted assignment(s) — if emitted at all — must land below
-    # IMPLICIT NONE. ZERO is a known constant that may be dropped; ONE
-    # is unknown and survives as an assignment in fixed-form.
-    if assignment_idx >= 0:
-        assert assignment_idx > implicit_idx, (
-            f'PARAMETER assignment at line {assignment_idx} '
-            f'must come AFTER IMPLICIT NONE at line {implicit_idx}'
-        )
+    # The converted assignment must be emitted and must land below
+    # IMPLICIT NONE.
+    assert assignment_idx >= 0, 'THRESH assignment missing from output'
+    assert assignment_idx > implicit_idx, (
+        f'PARAMETER assignment at line {assignment_idx} '
+        f'must come AFTER IMPLICIT NONE at line {implicit_idx}'
+    )
 
 
 def test_equivalence_no_diagnostic_after_sequence(mf, capsys):
@@ -669,10 +665,11 @@ def test_equivalence_no_diagnostic_after_sequence(mf, capsys):
         "      EQUIVALENCE (CR(1,1), CRV(1))\n"
         "      END\n"
     )
-    migrate_fixed_form(src, MigrationContext({}, mf))
+    out = migrate_fixed_form(src, MigrationContext({}, mf))
     captured = capsys.readouterr()
-    assert 'EQUIVALENCE' not in captured.err
-    assert 'Manual rewrite required' not in captured.err
+    assert captured.err == ''
+    assert '      TYPE(real64x2) CR(2,2), CRV(4)\n' in out
+    assert '      EQUIVALENCE (CR(1,1), CRV(1))\n' in out
 
 
 def test_equivalence_no_warning_for_integer_only(mf, capsys):
@@ -683,9 +680,10 @@ def test_equivalence_no_warning_for_integer_only(mf, capsys):
         "      EQUIVALENCE (A(1), B(1,1))\n"
         "      END\n"
     )
-    migrate_fixed_form(src, MigrationContext({}, mf))
+    out = migrate_fixed_form(src, MigrationContext({}, mf))
     captured = capsys.readouterr()
-    assert 'EQUIVALENCE' not in captured.err
+    assert captured.err == ''
+    assert out == src
 
 
 SYNTHETIC_LAPACK_FREE_FORM = """\
