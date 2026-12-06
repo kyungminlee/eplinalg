@@ -3,7 +3,7 @@
 program test_dggev
     use prec_kinds,      only: ep
     use prec_report,     only: report_init, report_case, report_finalize
-    use compare,         only: max_rel_err_vec
+    use compare,         only: max_rel_err_vec, sort_asc
     use test_data,       only: gen_matrix_quad
     use target_lapack,   only: target_name, target_eps, target_dggev
     use ref_quad_lapack, only: dggev
@@ -53,18 +53,4 @@ program test_dggev
                    VL, VR, work, ev_ref, ev_got)
     end do
     call report_finalize()
-contains
-    subroutine sort_asc(x, n)
-        real(ep), intent(inout) :: x(:)
-        integer,  intent(in)    :: n
-        integer :: ii, jj
-        real(ep) :: tt
-        do ii = 1, n - 1
-            do jj = ii + 1, n
-                if (x(ii) > x(jj)) then
-                    tt = x(ii); x(ii) = x(jj); x(jj) = tt
-                end if
-            end do
-        end do
-    end subroutine
 end program test_dggev

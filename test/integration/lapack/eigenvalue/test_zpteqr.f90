@@ -3,7 +3,7 @@
 program test_zpteqr
     use prec_kinds,      only: ep
     use prec_report,     only: report_init, report_case, report_finalize
-    use compare,         only: max_rel_err_vec
+    use compare,         only: max_rel_err_vec, sort_desc
     use target_lapack,   only: target_name, target_eps, target_zpteqr
     use ref_quad_lapack, only: zpteqr
     implicit none
@@ -29,7 +29,7 @@ program test_zpteqr
         D_ref = D0; E_ref = E0; D_got = D0; E_got = E0
         call zpteqr('N', n, D_ref, E_ref, Z, 1, work, info)
         call target_zpteqr('N', n, D_got, E_got, Z, 1, info)
-        call sort_desc(D_ref); call sort_desc(D_got)
+        call sort_desc(D_ref, size(D_ref)); call sort_desc(D_got, size(D_got))
         err = max_rel_err_vec(D_got, D_ref)
         tol = 16.0_ep * real(n, ep)**2 * target_eps
         write(label, '(a,i0)') 'n=', n
@@ -37,17 +37,4 @@ program test_zpteqr
         deallocate(D0, E0, D_ref, E_ref, D_got, E_got, Z, work)
     end do
     call report_finalize()
-contains
-    subroutine sort_desc(x)
-        real(ep), intent(inout) :: x(:)
-        integer :: a, b
-        real(ep) :: t
-        do a = 1, size(x)-1
-            do b = a+1, size(x)
-                if (x(b) > x(a)) then
-                    t = x(a); x(a) = x(b); x(b) = t
-                end if
-            end do
-        end do
-    end subroutine
 end program test_zpteqr

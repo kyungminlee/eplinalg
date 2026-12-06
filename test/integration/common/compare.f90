@@ -6,6 +6,7 @@ module compare
     public :: max_rel_err_vec, max_rel_err_vec_z
     public :: max_rel_err_mat, max_rel_err_mat_z
     public :: sort_eig_lex_z
+    public :: sort_asc, sort_desc
 contains
 
     ! Relative error of two scalars: |a-b| / max(|b|, tiny).
@@ -99,5 +100,35 @@ contains
             w(j + 1) = key
         end do
     end subroutine sort_eig_lex_z
+
+    ! In-place exchange sort of x(1:m), ascending.
+    pure subroutine sort_asc(x, m)
+        real(ep), intent(inout) :: x(:)
+        integer,  intent(in)    :: m
+        integer :: ii, jj
+        real(ep) :: tt
+        do ii = 1, m - 1
+            do jj = ii + 1, m
+                if (x(ii) > x(jj)) then
+                    tt = x(ii); x(ii) = x(jj); x(jj) = tt
+                end if
+            end do
+        end do
+    end subroutine sort_asc
+
+    ! In-place exchange sort of x(1:m), descending.
+    pure subroutine sort_desc(x, m)
+        real(ep), intent(inout) :: x(:)
+        integer,  intent(in)    :: m
+        integer :: ii, jj
+        real(ep) :: tt
+        do ii = 1, m - 1
+            do jj = ii + 1, m
+                if (x(ii) < x(jj)) then
+                    tt = x(ii); x(ii) = x(jj); x(jj) = tt
+                end if
+            end do
+        end do
+    end subroutine sort_desc
 
 end module compare
