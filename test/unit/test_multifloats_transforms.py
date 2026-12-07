@@ -910,3 +910,24 @@ def test_rewrite_mpi_sum_handles_mpi_reduce_scatter(mf):
     out = _mpi_rewrite(src, mf)
     assert 'MPI_MM_SUM' in out
     assert 'MPI_SUM' not in out
+
+
+def test_data_under_cpp_guard_keeps_the_guard():
+    """A DATA statement inside #if / #else becomes an assignment under
+    the same condition, as convert_parameter_stmts does for PARAMETER."""
+    from migrator.fortran.params import convert_data_stmts
+    src = ('      SUBROUTINE FOO\n'
+           '      DOUBLE PRECISION A, B\n'
+           '#if defined(VARIANT)\n'
+           '      DATA A / 1.5D0 /\n'
+           '#else\n'
+           '      DATA A / 2.5D0 /\n'
+           '#endif\n'
+           '      DATA B / 3.5D0 /\n'
+           '      END\n')
+    _, assignments, _ = convert_data_stmts(src, load_target('multifloats'))
+    assert [a for _, a in assignments] == [
+        '#if defined(VARIANT)\n      A = 1.5D0\n#endif\n',
+        '#if !((defined(VARIANT)))\n      A = 2.5D0\n#endif\n',
+        '      B = 3.5D0\n',
+    ]
