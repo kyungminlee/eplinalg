@@ -98,8 +98,9 @@ def render_summary(by_routine: dict[str, dict[str, dict]],
         'Worst-case agreement (in decimal digits) across all problem '
         'shapes per routine, per target. "exact" means bit-identical '
         'agreement (max_rel_err = 0) — typical for kind16 since both '
-        'reference and target are REAL(KIND=16). A `✗` marks a failed '
-        'case (max_rel_err exceeded its tolerance).'
+        'reference and target are REAL(KIND=16). A `✗` marks a routine with at '
+        'least one failed case (max_rel_err exceeded its tolerance), '
+        'which is not necessarily the worst-error case shown.'
     )
     lines.append('')
     header = '| routine |' + ''.join(f' {t} |' for t in targets)
@@ -115,7 +116,9 @@ def render_summary(by_routine: dict[str, dict[str, dict]],
                 cells.append('—')
                 continue
             worst_case = max(r['cases'], key=lambda c: c['max_rel_err'])
-            mark = ' ✗' if not worst_case['passed'] else ''
+            # Tolerances differ per case, so the failing case need not be
+            # the worst-error one: mark the routine if any case failed.
+            mark = ' ✗' if any(not c['passed'] for c in r['cases']) else ''
             cells.append(fmt_digits(worst_case.get('digits')) + mark)
         lines.append(f'| {routine} |' + ''.join(f' {c} |' for c in cells))
 
