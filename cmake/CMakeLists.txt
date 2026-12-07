@@ -346,6 +346,9 @@ if(NEEDS_MULTIFLOATS)
     # ourselves from the release's shipped, pre-expanded source, so its
     # version-locked .mod stays under our exact toolchain and the
     # eplinalg::multifloatsf install/export path is unchanged.
+    option(MULTIFLOATS_FROM_SOURCE
+        "Build multifloats from git source instead of downloading the binary release"
+        OFF)
     if(DEFINED MULTIFLOATS_DIR OR MULTIFLOATS_FROM_SOURCE)
         find_program(FYPP_EXECUTABLE fypp REQUIRED)
         # Use the multifloats top-level directory (not src/ and fsrc/
