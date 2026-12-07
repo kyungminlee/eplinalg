@@ -553,13 +553,34 @@ def walk_procedure_header(lines: list[str], start: int) -> int:
     return the index one past its complete header: continuation lines,
     interleaved CPP ``#`` directives, free-form ``&`` continuations,
     and lines still inside an unbalanced formal-arg paren list (open
-    across CPP branches, e.g. MUMPS mana_aux.F) are all consumed."""
+    across CPP branches, e.g. MUMPS mana_aux.F) are all consumed.
+
+    A CPP directive is part of the header only while the header is still
+    open, or when the statement resumes after it (the next non-directive
+    line is a continuation). A ``#if`` that follows a complete header
+    guards part of the body, and the returned index is the directive's
+    own, so that a caller inserting a line there puts it before the
+    guard and not inside it."""
     paren_depth = _count_open_parens(lines[start])
     prev_has_amp = lines[start].rstrip('\n').rstrip().endswith('&')
+    cpp_depth = 0
     j = start + 1
     while j < len(lines):
         nxt = lines[j]
         if nxt.lstrip().startswith('#'):
+            directive = nxt.lstrip()[1:].lstrip()
+            if not (prev_has_amp or paren_depth > 0 or cpp_depth > 0):
+                k = j + 1
+                while k < len(lines) and lines[k].lstrip().startswith('#'):
+                    k += 1
+                if k >= len(lines) or not is_continuation_line(lines[k]):
+                    break
+            # A conditional opened inside the header is consumed through
+            # its #endif, wherever the statement itself ends.
+            if directive.startswith('if'):
+                cpp_depth += 1
+            elif directive.startswith('endif'):
+                cpp_depth = max(cpp_depth - 1, 0)
             j += 1
             continue
         if is_continuation_line(nxt) or prev_has_amp or paren_depth > 0:
