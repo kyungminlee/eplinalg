@@ -16,20 +16,29 @@ _MPISEQ_DTYPE_TAG = 0x10000000
 _FLOAT64X2_BYTES = 16
 _COMPLEX64X2_BYTES = 32
 
-# ``MUMPS_COPY_*`` helpers, as (subroutine name, element declaration,
-# elements-per-item). The multifloats pair copies through REAL(KIND=8)
+# ``MUMPS_COPY_*`` helpers, as (datatype ``MUMPS_COPY`` dispatches on,
+# subroutine name, element declaration, elements-per-item). Both the
+# dispatch cases and the subroutines are generated from these rows. The
+# multifloats pair copies through REAL(KIND=8)
 # because the staged libseq has no multifloats type: a float64x2 is two
 # doubles, a complex64x2 is four. Note the names do NOT track the kinds
 # — ``MUMPS_COPY_COMPLEX32`` is COMPLEX(KIND=16) and
 # ``MUMPS_COPY_COMPLEX20`` is COMPLEX(KIND=10); the number is the byte
 # count, not the kind.
-_COPY_HELPERS: tuple[tuple[str, str, int], ...] = (
-    ('MUMPS_COPY_REAL16', 'REAL(KIND=16)', 1),
-    ('MUMPS_COPY_COMPLEX32', 'COMPLEX(KIND=16)', 1),
-    ('MUMPS_COPY_REAL10', 'REAL(KIND=10)', 1),
-    ('MUMPS_COPY_COMPLEX20', 'COMPLEX(KIND=10)', 1),
-    ('MUMPS_COPY_FLOAT64X2', 'REAL(KIND=8)', 2),
-    ('MUMPS_COPY_COMPLEX64X2', 'REAL(KIND=8)', 4),
+_COPY_HELPERS: tuple[tuple[str, str, str, int], ...] = (
+    # kind16: REAL(16) / COMPLEX(16)
+    ('MPI_REAL16', 'MUMPS_COPY_REAL16', 'REAL(KIND=16)', 1),
+    ('MPI_COMPLEX32', 'MUMPS_COPY_COMPLEX32', 'COMPLEX(KIND=16)', 1),
+    # kind10: 80-bit extended real / complex map to MPI's long double
+    # tokens (no MPI_REAL10 in standard MPI).
+    ('MPI_LONG_DOUBLE', 'MUMPS_COPY_REAL10', 'REAL(KIND=10)', 1),
+    ('MPI_C_LONG_DOUBLE_COMPLEX', 'MUMPS_COPY_COMPLEX20',
+     'COMPLEX(KIND=10)', 1),
+    # multifloats: derived-type sentinels (see _MPISEQ_DTYPE_TAG).
+    (str(_MPISEQ_DTYPE_TAG | _FLOAT64X2_BYTES), 'MUMPS_COPY_FLOAT64X2',
+     'REAL(KIND=8)', 2),
+    (str(_MPISEQ_DTYPE_TAG | _COMPLEX64X2_BYTES), 'MUMPS_COPY_COMPLEX64X2',
+     'REAL(KIND=8)', 4),
 )
 
 
@@ -60,26 +69,10 @@ def _patch_mumps_copy_dispatch(src: str) -> str:
     precede it, so this is an anchored replace, not an append.
     """
     fallthrough = '      ELSE\n        IERR=1\n        RETURN\n      END IF'
-    extra_dispatch = (
-        # kind16: REAL(16) / COMPLEX(16)
-        '      ELSE IF ( DATATYPE .EQ. MPI_REAL16 ) THEN\n'
-        '      CALL MUMPS_COPY_REAL16( SENDBUF, RECVBUF, CNT, SS, RS )\n'
-        '      ELSE IF ( DATATYPE .EQ. MPI_COMPLEX32 ) THEN\n'
-        '      CALL MUMPS_COPY_COMPLEX32( SENDBUF, RECVBUF, CNT, SS, RS )\n'
-        # kind10: 80-bit extended real / complex map to MPI's long
-        # double tokens (no MPI_REAL10 in standard MPI).
-        '      ELSE IF ( DATATYPE .EQ. MPI_LONG_DOUBLE ) THEN\n'
-        '      CALL MUMPS_COPY_REAL10( SENDBUF, RECVBUF, CNT, SS, RS )\n'
-        '      ELSE IF ( DATATYPE .EQ. MPI_C_LONG_DOUBLE_COMPLEX ) THEN\n'
-        '      CALL MUMPS_COPY_COMPLEX20( SENDBUF, RECVBUF, CNT, SS, RS )\n'
-        # multifloats: derived-type sentinels (see _MPISEQ_DTYPE_TAG).
-        f'      ELSE IF ( DATATYPE .EQ. '
-        f'{_MPISEQ_DTYPE_TAG | _FLOAT64X2_BYTES} ) THEN\n'
-        '      CALL MUMPS_COPY_FLOAT64X2( SENDBUF, RECVBUF, CNT, SS, RS )\n'
-        f'      ELSE IF ( DATATYPE .EQ. '
-        f'{_MPISEQ_DTYPE_TAG | _COMPLEX64X2_BYTES} ) THEN\n'
-        '      CALL MUMPS_COPY_COMPLEX64X2( SENDBUF, RECVBUF, CNT, SS, RS )\n'
-    )
+    extra_dispatch = ''.join(
+        f'      ELSE IF ( DATATYPE .EQ. {datatype} ) THEN\n'
+        f'      CALL {name}( SENDBUF, RECVBUF, CNT, SS, RS )\n'
+        for datatype, name, _decl, _mult in _COPY_HELPERS)
     if 'MPI_REAL16' not in src and fallthrough in src:
         src = src.replace(fallthrough, extra_dispatch + fallthrough, 1)
     return src
@@ -90,7 +83,7 @@ def _append_copy_helpers(src: str) -> str:
     if 'SUBROUTINE MUMPS_COPY_REAL16' in src:
         return src
     extra_helpers = '\n' + ''.join(
-        _copy_helper_text(*entry) for entry in _COPY_HELPERS)
+        _copy_helper_text(*entry[1:]) for entry in _COPY_HELPERS)
     return src.rstrip() + '\n' + extra_helpers
 
 
