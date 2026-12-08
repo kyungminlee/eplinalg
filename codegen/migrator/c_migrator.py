@@ -938,9 +938,7 @@ def _clone_precision_files(all_src_dirs: list[Path], src_dir: Path,
     entries = sorted(
         all_c_files,
         key=lambda f: (
-            not _is_double_key(
-                (f.stem[:-1] if f.stem.endswith('_') else f.stem).upper()
-            ),
+            not _is_double_key(logical_stem(f.stem).upper()),
             f.name,
         ),
     )
@@ -952,15 +950,15 @@ def _clone_precision_files(all_src_dirs: list[Path], src_dir: Path,
 
     for f in entries:
         has_underscore = f.stem.endswith('_')
-        routine = logical_stem(f.stem)
         # XBLAS bridge files (``BLAS_dgemv_x-f2c.c``) share the
         # routine stem of their parent ``BLAS_dgemv_x`` plus a
-        # decoration; strip it for the rename-map lookup and reapply
-        # to the output filename.
-        base_routine, decoration = _strip_decoration(routine)
-        upper_routine = base_routine.upper()
+        # decoration; it is stripped for the rename-map lookup and
+        # reapplied to the output filename.
+        stems = _stem_spellings(f.stem)
+        upper_routine = stems.base_upper
+        decoration = stems.decoration
 
-        if upper_routine in _skip or routine.upper() in _skip:
+        if stems.base_upper in _skip or stems.upper in _skip:
             continue
 
         # REDIST-style files like ``pdgemr.c`` / ``pdgemr2.c`` /
@@ -974,7 +972,7 @@ def _clone_precision_files(all_src_dirs: list[Path], src_dir: Path,
                 and classification.get_family(upper_routine) is not None):
             new_stem = rename_map[upper_routine].lower() + decoration
         else:
-            new_stem = _redist_clone_stem(base_routine, target_mode)
+            new_stem = _redist_clone_stem(upper_routine, target_mode)
             if new_stem is None:
                 continue
             new_stem = new_stem + decoration
