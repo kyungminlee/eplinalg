@@ -4,7 +4,7 @@
 
 This document catalogues bugs found in the vendored upstream sources
 (`extern/lapack-3.12.1/`, `extern/scalapack-2.2.3/`,
-`extern/MUMPS_5.8.2/`) that the migrator works around without
+`extern/MUMPS_5.9.1/`) that the migrator works around without
 editing `extern/`. Each entry records the symptom, root cause, and
 the in-tree workaround.
 
@@ -12,7 +12,7 @@ Per-library catalogues:
 
 - [`lapack.md`](lapack.md) — LAPACK 3.12.1
 - [`scalapack.md`](scalapack.md) — ScaLAPACK 2.2.3 (and PBLAS)
-- [`mumps.md`](mumps.md) — MUMPS 5.8.2
+- [`mumps.md`](mumps.md) — MUMPS (found in 5.8.2, not re-checked against the vendored 5.9.1)
 - [`lapack-nits.md`](lapack-nits.md) — LAPACK 3.12.1 cosmetic dead declarations (catalogued, not patched)
 
 The shared sections below — audit methodology, the consolidated bug

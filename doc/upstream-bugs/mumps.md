@@ -1,10 +1,12 @@
-# Upstream bugs: MUMPS 5.8.2
+# Upstream bugs: MUMPS
 
 *Last catalogued: 2026-05-11. See [`README.md`](README.md) for the cross-library
 index, audit methodology, bug summary table, and how fixes are carried.*
 
-This file collects MUMPS 5.8.2 bugs in the vendored
-`extern/MUMPS_5.8.2/` source. LAPACK and ScaLAPACK bugs are
+This file collects MUMPS bugs. They were found in MUMPS 5.8.2, the
+version vendored at the time; the tree now vendors 5.9.1
+(`extern/MUMPS_5.9.1/`) and the entries have not been re-checked
+against it. The 5.8.2 source is in git history. LAPACK and ScaLAPACK bugs are
 catalogued in [`lapack.md`](lapack.md) and
 [`scalapack.md`](scalapack.md) respectively.
 
@@ -48,7 +50,7 @@ indexing it's supposed to protect.
 **Affected files.** Symptom is observed at the `?MUMPS` driver
 entry point; the actual crashing site varies per case (analysis
 driver, IRN/JCN reformatter, pattern-set work-array sizing). All
-under `extern/MUMPS_5.8.2/src/`. Not narrowed to a specific
+under the MUMPS `src/` directory. Not narrowed to a specific
 file because the workaround sidesteps the issue at the caller
 rather than patching MUMPS internals.
 
