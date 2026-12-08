@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# vendor_mumps.sh — regenerate extern/MUMPS_5.9.1 from upstream.
+# vendor_mumps.sh — regenerate extern/MUMPS_5.9.2 from upstream.
 #
 # The vendored MUMPS tree is upstream's tarball verbatim except for one
 # mechanical edit and one local patch. The edit: the eight METIS entry
@@ -17,7 +17,7 @@
 # Usage:
 #   scripts/vendor_mumps.sh [<dest>]
 #
-#   <dest>  output directory (default: extern/MUMPS_5.9.1). Removed and
+#   <dest>  output directory (default: extern/MUMPS_5.9.2). Removed and
 #           recreated. Nothing else in the repo is touched — re-pointing
 #           codegen/recipes/mumps.yaml, codegen/migrator/staging.py and
 #           the docs at a new version is a manual follow-up.
@@ -71,9 +71,9 @@
 #
 set -euo pipefail
 
-MUMPS_VERSION=5.9.1
+MUMPS_VERSION=5.9.2
 MUMPS_URL=https://mumps-solver.org/MUMPS_${MUMPS_VERSION}.tar.gz
-MUMPS_SHA256=659c9b57646b5a003ac618baa1faf9dd2044e46c732b3daaccbc7158003e1b46
+MUMPS_SHA256=652d28a91c7ff886b4a5ea122df4e5d014bdb2eba0545e581be4d8fa50c0ff19
 
 # METIS entry points MUMPS calls. Matched case-insensitively; every
 # casing present in the tarball is renamed in place.

@@ -16,7 +16,7 @@ from migrator import libseq_patch
 _ROOT = Path(__file__).resolve().parents[2]
 _HEADER = _ROOT / 'src' / 'mpiseq' / 'mpiseq_dtype_tag.h'
 _MF_MPI = _ROOT / 'src' / 'multifloats-mpi' / 'multifloats_mpi.cpp'
-_MPI_F = _ROOT / 'extern' / 'MUMPS_5.9.1' / 'libseq' / 'mpi.f'
+_MPI_F = _ROOT / 'extern' / 'MUMPS_5.9.2' / 'libseq' / 'mpi.f'
 
 
 def _c_tag() -> int:

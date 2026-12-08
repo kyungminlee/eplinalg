@@ -10,7 +10,7 @@ from migrator.mumps_c_headers import (
 from migrator.target_mode import load_target
 
 ROOT = Path(__file__).resolve().parents[2]
-MUMPS = ROOT / 'extern' / 'MUMPS_5.9.1'
+MUMPS = ROOT / 'extern' / 'MUMPS_5.9.2'
 TARGETS = ('kind10', 'kind16', 'multifloats')
 
 
@@ -60,7 +60,7 @@ def test_bridge_callbacks_cover_every_f_sym_arith_use():
     assert set(names) == used - {'f77', 'set_tmp_ptr', 'lower_case', 'xxx'}
     assert len(names) == 13
     header = extended_types_header(_ctypes(load_target('kind16')),
-                                   'q', 'x', names, '5.9.1')
+                                   'q', 'x', names, '5.9.2')
     for n in names:
         assert f'#define dmumps_{n}_' in header
         assert f'#define zmumps_{n}_' in header

@@ -15,7 +15,7 @@ to a genuine multi-rank default (see `test/integration/mumps/TODO.md`, and the d
 `fortran/test_?mumps_icntl_io.f90`).
 
 The reference line numbers below are into the vendored source
-`extern/MUMPS_5.9.1/src/?sol_driver.F` (the `?` is `d`/`z`/… per arithmetic).
+`extern/MUMPS_5.9.2/src/?sol_driver.F` (the `?` is `d`/`z`/… per arithmetic).
 
 ---
 
