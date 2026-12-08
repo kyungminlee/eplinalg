@@ -176,7 +176,7 @@ endif()
 # The one multifloats version eplinalg is developed against. It is the default
 # for both the binary-release path (MULTIFLOATS_VERSION) and the FetchContent
 # source build (MULTIFLOATS_GIT_TAG). Bump as releases land.
-set(_mf_pinned "v0.13.0")
+set(_mf_pinned "v0.14.0")
 
 # _multifloats_use_binary_release() — default acquisition path. Downloads the
 # upstream multifloats binary release and wires up the same two targets the
