@@ -185,8 +185,8 @@ for the full configure/build/test/release workflow.
 
 - `kind10` (e/y), `kind16` (q/x), and `multifloats` (m/w) all build
   the full blas/xblas/blacs/lapack/pbblas/pblas/ptzblas/scalapack/scalapack_c
-  archives. The differential precision suite runs 1 125 tests per
-  target end-to-end and **all three targets pass 1 125 / 1 125** —
+  archives. The differential precision suite runs more than 1 100
+  tests per target end-to-end and **all three targets pass** —
   the previously-persistent `pzdbtrsv` `MPI_Finalize` crash was
   closed by extending the upstream `PDDBTRS`/`PZDBTRS` `LWMIN`
   override to the `*trsv` oracle call site (commit `eec88b3`).

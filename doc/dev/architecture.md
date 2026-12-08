@@ -310,7 +310,7 @@ eplinalg/
 │                        # (staged into the build tree as runtime/)
 ├── test/
 │   ├── unit/                # pytest suite for the migration engine
-│   └── integration/         # 10 differential-precision suites (1125 tests)
+│   └── integration/         # 10 differential-precision suites (1100+ tests)
 │                            # (staged into the build tree as tests/)
 ├── extern/              # Vendored upstream: LAPACK 3.12.1, ScaLAPACK 2.2.3,
 │                        # MUMPS 5.9.1 (5.8.2 kept for reference), XBLAS 1.0.248,
