@@ -459,4 +459,8 @@ def nuke_multifloats_params(source: str, removed_known: dict[str, str],
             for n in matched_names:
                 removed_known[n.upper()] = nuke_renames[n]
         else: res_tmp.append(line)
-    return '\n'.join(res_tmp)
+    out = '\n'.join(res_tmp)
+    # splitlines() drops the final newline; keep it if the input had one.
+    if source.endswith('\n'):
+        out += '\n'
+    return out

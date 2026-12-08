@@ -931,3 +931,16 @@ def test_data_under_cpp_guard_keeps_the_guard():
         '#if !((defined(VARIANT)))\n      A = 2.5D0\n#endif\n',
         '      B = 3.5D0\n',
     ]
+
+
+@pytest.mark.parametrize('tail', ['\n', ''])
+def test_nuke_multifloats_params_keeps_the_final_newline(tail):
+    """The pass returns the file's last line with the ending it came with."""
+    from migrator.fortran.params import nuke_multifloats_params
+    src = ('subroutine foo\n'
+           '   real(wp), parameter :: zero = 0.0_wp\n'
+           '   x = zero\n'
+           'end subroutine' + tail)
+    out = nuke_multifloats_params(src, {}, load_target('multifloats'))
+    assert out.endswith('end subroutine' + tail)
+    assert out.count('\n') == src.count('\n')
