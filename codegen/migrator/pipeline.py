@@ -649,8 +649,7 @@ def run_migration(recipe_path: Path, output_dir: Path,
         # migrated TU at the ``<pair>``-prefixed sibling; the pass must
         # leave those originals byte-identical and rename only the
         # siblings, which carry the extended stack's public C surface.
-        split = result.get('split_headers') if isinstance(result, dict) \
-            else None
+        split = result.get('split_headers')
         pristine_originals = frozenset(
             output_dir / name for name in (split or {}))
         n_privatized = privatize_tree(output_dir, config.privatize_symbols,
