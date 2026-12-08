@@ -5,12 +5,45 @@ index, audit methodology, bug summary table, and how fixes are carried.*
 
 This file collects MUMPS bugs. They were found in MUMPS 5.8.2, the
 version vendored at the time; the tree now vendors 5.9.1
-(`extern/MUMPS_5.9.1/`) and the entries have not been re-checked
-against it. The 5.8.2 source is in git history. LAPACK and ScaLAPACK bugs are
+(`extern/MUMPS_5.9.1/`). The one entry below was re-checked against
+5.9.1 on 2026-12-08 and **does not reproduce there** — see
+"Status on 5.9.1" in the entry. The 5.8.2 source is in git history. LAPACK and ScaLAPACK bugs are
 catalogued in [`lapack.md`](lapack.md) and
 [`scalapack.md`](scalapack.md) respectively.
 
 ## MUMPS 5.8.2: bad-input cases SIGSEGV instead of returning `INFOG(1) < 0`
+
+**Status on 5.9.1 (re-checked 2026-12-08): not reproduced.** Each case
+below was fed to the migrated kind16 real solver (`qmumps`, built from
+the vendored 5.9.1) on the 4×4 dense problem the error tests use, as a
+single `JOB=6` call after `JOB=-1`, in three configurations:
+sequential (`libmpiseq`), Intel MPI `np=1`, and Intel MPI `np=2`.
+No run crashed, and the three configurations agree:
+
+| input                         | `INFOG(1)` | `INFOG(2)` |
+|-------------------------------|-----------:|-----------:|
+| valid                         |          0 |          0 |
+| `N = -1`                      |        -16 |         -1 |
+| `N = 0`                       |        -16 |          0 |
+| `NNZ = -1`                    |         -2 |          0 |
+| `NNZ = 0`                     |         -2 |          0 |
+| `NNZ` = actual + 100          |        -22 |          1 |
+| `IRN(1) = N + 5`              |         +1 |          1 |
+| `IRN(1) = 0`                  |         +1 |          1 |
+| `JCN(1) = N + 3`              |         +1 |          1 |
+| `JCN(1) = 0`                  |         +1 |          1 |
+
+An out-of-range `IRN`/`JCN` entry is a warning (`+1`, one entry
+ignored), not the `-6` this entry originally expected. Not probed: the
+complex solver, the kind10 and multifloats targets, the genuine
+`dmumps`/`zmumps`, other `JOB` sequences, and 5.8.2 itself (so the
+original observation was not reproduced either — only its absence on
+5.9.1 is established). The test-side wrapper described under
+"Workaround" is still in place; with these results its reopen
+condition (`test/integration/mumps/TODO.md` D1) is met for the
+configuration probed.
+
+The rest of this entry is the original 5.8.2 report, unchanged.
 
 **Symptom.** The MUMPS user guide documents that input-validation
 failures populate `id%INFOG(1)` with a negative error code (e.g.
