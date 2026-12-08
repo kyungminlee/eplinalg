@@ -20,9 +20,10 @@ Usage:
 
 By default, the manifest is written to
     codegen/recipes/mumps/keep-kind.manifest
-Re-run this script whenever the MUMPS source tree is updated, then run
-``mumps_sweep_keep_kind_calls.py --append``: this script rewrites the whole
-manifest and drops the call-site section that the second script appends.
+Re-run this script whenever the MUMPS source tree is updated. It rewrites
+the whole manifest and then appends the call-site section itself (the
+``--append`` step of ``mumps_sweep_keep_kind_calls.py``), so one run
+produces the complete file.
 """
 
 import argparse
@@ -159,6 +160,10 @@ def main():
         args.manifest.write_text("\n".join(manifest_lines) + "\n")
         print(f"\nmanifest written: {args.manifest} "
               f"({len(manifest_lines)} entries)")
+        # The rewrite above dropped the call-site section; put it back.
+        # Imported here because that script imports this one.
+        from mumps_sweep_keep_kind_calls import append_call_sites
+        append_call_sites(args.manifest)
 
 
 if __name__ == "__main__":

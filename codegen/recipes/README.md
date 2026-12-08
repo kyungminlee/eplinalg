@@ -49,13 +49,14 @@ it signals intent independent of working precision.
 Regenerate after any MUMPS upstream bump:
 
 ```
-python scripts/mumps_sweep_keep_kind.py
-python scripts/mumps_sweep_keep_kind_calls.py --append
+uv run python scripts/mumps_sweep_keep_kind.py
 ```
 
-The first command rewrites the whole manifest, dropping the call-site
-section at its end; the second re-appends that section, so it must always
-follow.
+It rewrites the whole manifest and then appends the call-site section
+(the work of `scripts/mumps_sweep_keep_kind_calls.py --append`, which can
+still be run on its own). The call-site step reads `mumps.yaml`, so it
+needs PyYAML, hence `uv run`; without it the script stops with an error
+instead of writing a manifest that lacks the section.
 
 **Shared files are not in the manifest.** Un-prefixed files
 (e.g. `tools_common.F`, `mumps_load.F`, `lr_stats.F`) are linked into all

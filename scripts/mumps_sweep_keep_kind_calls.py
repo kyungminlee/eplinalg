@@ -150,6 +150,40 @@ def find_call_sites(shared: set[str]) -> set[tuple[str, int]]:
     return out
 
 
+def call_site_entries() -> list[str]:
+    """Return the sorted ``file:line`` manifest entries for all call sites."""
+    if not COPY_FILES:
+        raise SystemExit(
+            'mumps_sweep_keep_kind_calls: no copy_files read from '
+            'codegen/recipes/mumps.yaml (is PyYAML installed? run with '
+            '`uv run python`); refusing to produce an empty call-site list')
+    sites = find_call_sites(collect_shared_routines())
+    src_rel = SRC_DIR.relative_to(REPO).as_posix()
+    return sorted(f'{src_rel}/{name}:{ln}' for (name, ln) in sites)
+
+
+def append_call_sites(manifest: Path = MANIFEST) -> int:
+    """Append the call-site entries ``manifest`` lacks; return how many."""
+    existing = set()
+    if manifest.exists():
+        for line in manifest.read_text().splitlines():
+            t = line.strip()
+            if t and not t.startswith('#'):
+                existing.add(t)
+
+    added = [e for e in call_site_entries() if e not in existing]
+    if not added:
+        print(f'# No new entries to add (manifest already has {len(existing)})')
+        return 0
+
+    with manifest.open('a') as f:
+        f.write('\n# Call-site entries (added by mumps_sweep_keep_kind_calls.py)\n')
+        for e in added:
+            f.write(e + '\n')
+    print(f'# Added {len(added)} entries to {manifest}')
+    return len(added)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--append', action='store_true',
@@ -157,41 +191,18 @@ def main() -> int:
     ap.add_argument('--verbose', action='store_true')
     args = ap.parse_args()
 
-    shared = collect_shared_routines()
     if args.verbose:
+        shared = collect_shared_routines()
         print(f'# {len(shared)} shared routines:')
         for n in sorted(shared):
             print(f'#   {n}')
 
-    sites = find_call_sites(shared)
-    src_rel = SRC_DIR.relative_to(REPO).as_posix()
-    entries = sorted(
-        f'{src_rel}/{name}:{ln}'
-        for (name, ln) in sites
-    )
-
     if not args.append:
-        for e in entries:
+        for e in call_site_entries():
             print(e)
         return 0
 
-    existing = set()
-    if MANIFEST.exists():
-        for line in MANIFEST.read_text().splitlines():
-            t = line.strip()
-            if t and not t.startswith('#'):
-                existing.add(t)
-
-    added = [e for e in entries if e not in existing]
-    if not added:
-        print(f'# No new entries to add (manifest already has {len(existing)})')
-        return 0
-
-    with MANIFEST.open('a') as f:
-        f.write('\n# Call-site entries (added by mumps_sweep_keep_kind_calls.py)\n')
-        for e in added:
-            f.write(e + '\n')
-    print(f'# Added {len(added)} entries to {MANIFEST.relative_to(REPO)}')
+    append_call_sites()
     return 0
 
 
