@@ -23,9 +23,6 @@ module test_data_mumps
     public :: gen_sparse_spd_problem
     public :: gen_sparse_hpd_problem_z
 
-    ! Fortran reproducible-pseudo-random based on a seed array.
-    integer, parameter :: rng_seed_size = 33
-
 contains
 
     subroutine seed_rng(seed)
