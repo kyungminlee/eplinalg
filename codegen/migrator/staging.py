@@ -753,11 +753,11 @@ def cmd_stage(args):
     for dst_name, rel_src, _recipe in _STD_DIRS:
         _replace_tree(proj_root / 'extern' / rel_src, staging_dir / dst_name)
 
-    # libseq's mpi.f bundles BLACS/ScaLAPACK forwarders (which collide
-    # with the real migrated archives) and only knows the standard MPI
-    # datatypes in MUMPS_COPY (no MPI_REAL16 / MPI_COMPLEX32 needed by
-    # qxmumps reductions). Patch the staged copy to fix both. Upstream
-    # extern/ stays read-only.
+    # libseq's mpi.f only knows the standard MPI datatypes in MUMPS_COPY
+    # (no MPI_REAL16 / MPI_COMPLEX32, which qxmumps reductions need).
+    # Patch the staged copy; upstream extern/ stays read-only. The
+    # BLACS/ScaLAPACK forwarders in the same file are kept — see
+    # ``patch_libseq_mpi_f`` for why.
     mpiseq_dst = staging_dir / '_mpiseq_src' / 'mpi.f'
     if mpiseq_dst.is_file():
         patch_libseq_mpi_f(mpiseq_dst)
