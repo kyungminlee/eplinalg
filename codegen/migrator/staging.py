@@ -412,12 +412,12 @@ def _route_manifest_sources(files: list[Path], config, target_mode,
     order ``files`` came in. Sources belonging to another target's
     LA_CONSTANTS / LA_XISNAN pair are dropped entirely.
 
-    The routing chain itself lives in :func:`cli_common.route_sources`,
-    once shared with the removed ``cmd_build``. What is left here is the staging half of
-    that call — the fuller ``force_common`` match, the own-LA-pair and
-    rename-target routes, and ``copy_files`` going to COMMON. The
-    ``route_sources`` docstring explains why each differs from
-    ``cmd_build``; this is the only place those choices are made.
+    The routing chain itself lives in :func:`cli_common.route_sources`.
+    This function supplies the stems that are precision-specific by
+    construction: the target's own LA_CONSTANTS / LA_XISNAN pair (only
+    this target's E/Y or Q/X block, so it belongs in libelapack /
+    libqlapack, never ``lapack_common``) and the precision-rename
+    targets explained below.
     """
     la_own, _ = la_helper_pairs(target_mode)
 
@@ -443,8 +443,6 @@ def _route_manifest_sources(files: list[Path], config, target_mode,
         files, target_mode, config, classification.independent,
         rel=lambda f: f'src/{f.name}',
         precision_stems={s.upper() for s in la_own} | rename_targets,
-        strip_trailing_underscore=True,
-        copy_files_to='common',
     )
 
 
