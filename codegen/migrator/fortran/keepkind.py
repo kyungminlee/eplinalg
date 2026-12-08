@@ -11,7 +11,7 @@ from .lex import (
     KEEPKIND_DCMPLX as _KK_DCMPLX_SENTINEL,
     KEEPKIND_DP as _KK_SENTINEL,
     KEEPKIND_MARKERS,
-    is_continuation_line,
+    is_comment_line, is_continuation_line,
 )
 
 # The sentinel strings themselves live in ``lex`` — the bottom layer that
@@ -181,13 +181,13 @@ def _strip_roundup_decls(source: str) -> str:
     while i < len(physical):
         line = physical[i]
         # Comment lines pass through unchanged.
-        if line[:1] in ('C', 'c', '*', '!'):
+        if is_comment_line(line):
             out_lines.append(line); i += 1; continue
         # Build logical-line group [i, j)
         j = i + 1
         while j < len(physical):
             nxt = physical[j]
-            if nxt[:1] in ('C', 'c', '*', '!'):
+            if is_comment_line(nxt):
                 # In fixed form, comment lines may interleave continuations;
                 # but if comment line, stop the group here.
                 break

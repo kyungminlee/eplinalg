@@ -7,7 +7,7 @@ names from C source.
 import re
 from pathlib import Path
 
-from .fortran.lex import is_continuation_line
+from .fortran.lex import is_comment_line, is_continuation_line
 
 # Fortran patterns. ``MODULE`` is included so per-arithmetic module
 # names (e.g. ``DMUMPS_STATIC_PTR_M`` / ``SMUMPS_STATIC_PTR_M``)
@@ -97,7 +97,7 @@ def scan_fortran_source(src_dir: Path,
         src_lines = f.read_text(errors='replace').splitlines()
         for i, line in enumerate(src_lines):
             # Skip fixed-form comments
-            if line and line[0] in ('C', 'c', '*', '!'):
+            if is_comment_line(line):
                 continue
             # Skip free-form comments
             stripped = line.lstrip()
@@ -137,7 +137,7 @@ def _name_from_continuation(lines: list[str], i: int) -> str | None:
     j = i + 1
     while j < len(lines):
         nxt = lines[j]
-        if nxt[:1] in ('C', 'c', '*', '!') or nxt.lstrip().startswith('!'):
+        if is_comment_line(nxt) or nxt.lstrip().startswith('!'):
             j += 1
             continue
         if is_continuation_line(nxt):

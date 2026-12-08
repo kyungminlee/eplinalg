@@ -167,7 +167,7 @@ def _looks_like_statement_function(stripped: str, lines: list[str], k: int) -> b
             continue
         if 'Statement Function' in prev:
             return True
-        if prev and prev[0] in ('C', 'c', '*', '!'):
+        if is_comment_line(prev):
             continue
         if prev.lstrip().startswith('!'):
             continue
@@ -240,7 +240,7 @@ def _scan_local_declared_names(proc_lines: list[str]) -> set[str]:
     cur = ''
     for raw in proc_lines:
         # Skip pure comment lines (fixed and free form).
-        if raw[:1] in ('C', 'c', '*', '!'):
+        if is_comment_line(raw):
             continue
         if cur and is_continuation_line(raw):
             # Fixed-form continuation.
@@ -293,7 +293,7 @@ def _scan_referenced_identifiers(proc_lines: list[str]) -> set[str]:
     body, excluding comments and string literals."""
     names: set[str] = set()
     for raw in proc_lines:
-        if raw[:1] in ('C', 'c', '*', '!'):
+        if is_comment_line(raw):
             continue
         cleaned = _strip_strings_and_comments(raw)
         for m in _IDENT_RE.finditer(cleaned):

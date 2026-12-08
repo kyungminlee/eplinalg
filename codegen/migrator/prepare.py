@@ -35,7 +35,7 @@ from pathlib import Path
 
 from .cli_common import recipe_project_root
 from .config import RecipeConfig, load_recipe
-from .fortran.lex import _FORTRAN_OP_RE, _STRING_SPLIT_RE
+from .fortran.lex import _FORTRAN_OP_RE, _STRING_SPLIT_RE, is_comment_line
 
 
 STAMP_NAME = '.prepared.stamp'
@@ -106,7 +106,7 @@ def normalize_d_half_kinds(source: str, suffix: str) -> str:
     out: list[str] = []
     for line in source.splitlines(keepends=True):
         # Comment lines pass through unchanged.
-        if not is_free and line[:1] in ('C', 'c', '*', '!'):
+        if not is_free and is_comment_line(line):
             out.append(line)
             continue
         if is_free and line.lstrip().startswith('!'):

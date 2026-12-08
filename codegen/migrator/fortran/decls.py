@@ -8,7 +8,9 @@ import re
 import functools
 
 from ..target_mode import TargetMode
-from .lex import is_continuation_line, split_top_level_commas
+from .lex import (
+    is_comment_line, is_continuation_line, split_top_level_commas,
+)
 
 
 # Pre-compiled patterns for replace_type_decls. The 14 substitutions
@@ -254,7 +256,7 @@ def fix_misdeclared_statement_functions(source: str,
     )
     real_names: set[str] = set()
     for raw in lines:
-        if raw and raw[0] in ('C', 'c', '*', '!'):
+        if is_comment_line(raw):
             continue
         body = raw.rstrip()
         m = stmt_fn_re.match(body)
@@ -281,7 +283,7 @@ def fix_misdeclared_statement_functions(source: str,
     new_decl = 'REAL            ' if source_kind == 4 else 'DOUBLE PRECISION'
     out: list[str] = []
     for raw in lines:
-        if raw and raw[0] not in ('C', 'c', '*', '!'):
+        if raw and not is_comment_line(raw):
             m = cplx_decl_re.match(raw.rstrip())
             if m and m.group(4).upper() in real_names:
                 nl = '\n' if raw.endswith('\n') else ''
@@ -411,7 +413,7 @@ def strip_known_constants_from_decls(
     while i < len(lines):
         raw = lines[i]
         # Don't touch comment lines
-        if raw and raw[0] in ('C', 'c', '*', '!'):
+        if is_comment_line(raw):
             out.append(raw); i += 1; continue
         rstripped = raw.rstrip('\n')
         m = _DECL_START_RE.match(rstripped)
@@ -599,7 +601,7 @@ def _scan_typed_var_names(source: str, decl_re: re.Pattern) -> set[str]:
     i = 0
     while i < len(lines):
         line = lines[i]
-        if line and line[0] in ('C', 'c', '*', '!'):
+        if is_comment_line(line):
             i += 1; continue
         m = decl_re.match(line)
         if not m:

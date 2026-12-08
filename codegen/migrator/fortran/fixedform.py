@@ -117,7 +117,7 @@ def _segment_fixed_form_statements(
             out.append(('blank', [text], [term], text))
             i += 1
             continue
-        if text[0] in 'Cc*!':
+        if is_comment_line(text):
             out.append(('comment', [text], [term], text))
             i += 1
             continue
