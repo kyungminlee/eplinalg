@@ -694,8 +694,14 @@ def _apply_header_patches(output_dir: Path,
         else:
             before = patch.get('before')
             anchor = before or patch.get('after')
-            if anchor is None or anchor not in text:
-                continue
+            if anchor is None:
+                raise ValueError(
+                    f"header patch for {patch['file']}: needs one of "
+                    'at_bof, at_eof, before, after')
+            if anchor not in text:
+                raise ValueError(
+                    f"header patch for {patch['file']}: anchor "
+                    f'{anchor!r} not found')
             if before is not None:
                 text = text.replace(anchor, insert + '\n' + anchor, 1)
             else:
