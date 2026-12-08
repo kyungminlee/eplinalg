@@ -4,6 +4,13 @@ Release notes live on the [GitHub releases page](https://github.com/kyungminlee/
 this file summarizes each tagged version. The current version is in
 [VERSION](VERSION).
 
+## Unreleased
+
+- Vendored MUMPS upgraded 5.9.1 -> 5.9.2, an upstream bug-fix release
+  (PT-SCOTCH error-path segfault, `RINFOG(14)` always 0, an uninitialised
+  value in the solve phase, OpenMP scaling fixes). The struct layout and
+  the C API are unchanged. `ICNTL(58)=4` is no longer accepted.
+
 ## v0.22.1
 
 - Release archives link against glibc 2.28 again. v0.22.0 was built on
