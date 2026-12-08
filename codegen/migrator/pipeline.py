@@ -553,7 +553,7 @@ def _print_divergences(result: dict, limit: int = 10) -> None:
 
 
 def run_migration(recipe_path: Path, output_dir: Path,
-                  target_mode=None, dry_run: bool = False,
+                  target_mode: TargetMode, dry_run: bool = False,
                   project_root: Path | None = None,
                   parser: str | None = None,
                   parser_cmd: str | None = None) -> dict:
