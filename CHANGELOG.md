@@ -4,6 +4,36 @@ Release notes live on the [GitHub releases page](https://github.com/kyungminlee/
 this file summarizes each tagged version. The current version is in
 [VERSION](VERSION).
 
+## v0.23.0
+
+- Vendored MUMPS upgraded 5.9.1 -> 5.9.2, an upstream bug-fix release
+  (PT-SCOTCH error-path segfault, `RINFOG(14)` always 0, an uninitialised
+  value in the solve phase, OpenMP scaling fixes). The struct layout and
+  the C API are unchanged. `ICNTL(58)=4` is no longer accepted. The
+  unused MUMPS 5.8.2 tree is removed.
+- The installed MUMPS C headers (`<prefix>mumps_c.h`) are now generated
+  at stage time from the upstream headers the bridge is compiled from.
+  The previous hand copies still had the MUMPS 5.8.2 struct layout:
+  every field from `pivnul_list` on was 8 bytes off. A new test,
+  `mumps_c_header_layout`, compares the consumer's and the bridge's
+  field offsets.
+- `zgeqp3rk` / `cgeqp3rk`: upstream LAPACK never assigns `MAXC2NRM` in
+  the complex halves. On `kind10` the stale value read back as NaN and
+  the routine returned `K = 0` without factorising. The missing
+  assignment is restored.
+- multifloats is pinned to v0.14.0, whose CMake targets no longer export
+  `-ffp-contract=off` / `-fp-model=precise` and `cxx_std_17` to
+  consumers. `MULTIFLOATS_FROM_SOURCE` is now a declared option.
+- kind16: an MPI without `MPI_REAL16` / `MPI_COMPLEX32` is now reported
+  at configure time instead of failing mid-compile.
+- multifloats: the `USE` clause is inserted above a preprocessor guard
+  that opens a procedure body, instead of inside it (15 staged files).
+- `migrator build` is removed, and `migrator run` no longer builds:
+  building goes through `migrator stage` + CMake.
+- The MUMPS error tests hand each bad input to the solver and assert
+  MUMPS's own `INFOG(1)`; the test-side validation wrapper written for
+  the 5.8.2 crashes is gone.
+
 ## v0.22.1
 
 - Release archives link against glibc 2.28 again. v0.22.0 was built on

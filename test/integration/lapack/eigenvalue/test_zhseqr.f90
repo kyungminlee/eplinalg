@@ -1,7 +1,7 @@
 program test_zhseqr
     use prec_kinds,      only: ep
     use prec_report,     only: report_init, report_case, report_finalize
-    use compare,         only: max_rel_err_vec
+    use compare,         only: max_rel_err_vec, sort_asc
     use test_data,       only: gen_matrix_complex
     use target_lapack,   only: target_name, target_eps, target_zhseqr
     use ref_quad_lapack, only: zgehrd, zhseqr
@@ -46,18 +46,4 @@ program test_zhseqr
         deallocate(A, tau, H_ref, H_got, W_ref, W_got, Wabs_ref, Wabs_got, Z, work)
     end do
     call report_finalize()
-contains
-    subroutine sort_asc(x, n)
-        real(ep), intent(inout) :: x(:)
-        integer,  intent(in)    :: n
-        integer :: ii, jj
-        real(ep) :: tt
-        do ii = 1, n - 1
-            do jj = ii + 1, n
-                if (x(ii) > x(jj)) then
-                    tt = x(ii); x(ii) = x(jj); x(jj) = tt
-                end if
-            end do
-        end do
-    end subroutine
 end program test_zhseqr

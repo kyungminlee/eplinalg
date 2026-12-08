@@ -111,8 +111,7 @@ upstream-bug catalogues.
 
 ```
 migrator migrate   <recipe> <out>   # migrate source files only
-migrator build     <recipe> <out>   # generate CMake + build one library
-migrator run       <recipe> <work>  # full: migrate + build + verify
+migrator run       <recipe> <work>  # migrate + diverge + verify for one recipe
 migrator stage     <dir>            # migrate all libraries into a unified CMake tree
 migrator diverge   <recipe>         # report s/d vs c/z divergences
 migrator verify    <out>            # post-migration verification
@@ -157,7 +156,7 @@ for the sidecar conventions.
 | item                   | source                                      |
 |------------------------|---------------------------------------------|
 | LAPACK 3.12.1          | vendored under `extern/lapack-3.12.1/`    |
-| MUMPS 5.9.1            | vendored under `extern/MUMPS_5.9.1/`      |
+| MUMPS 5.9.2            | vendored under `extern/MUMPS_5.9.2/`      |
 | ScaLAPACK 2.2.3        | vendored under `extern/scalapack-2.2.3/`  |
 | Intel MPI headers      | vendored under `extern/impi-headers/` (compile-time only — link/run against Intel oneAPI MPI via the `linux-impi` preset; other MPIs are best-effort) |
 | multifloats            | fetched at CMake time from GitHub (`FetchContent`) |
@@ -186,12 +185,14 @@ for the full configure/build/test/release workflow.
 
 - `kind10` (e/y), `kind16` (q/x), and `multifloats` (m/w) all build
   the full blas/xblas/blacs/lapack/pbblas/pblas/ptzblas/scalapack/scalapack_c
-  archives. The differential precision suite runs 1 125 tests per
-  target end-to-end and **all three targets pass 1 125 / 1 125** —
+  archives. The differential precision suite runs more than 1 100
+  tests per target end-to-end and **all three targets pass** —
   the previously-persistent `pzdbtrsv` `MPI_Finalize` crash was
   closed by extending the upstream `PDDBTRS`/`PZDBTRS` `LWMIN`
   override to the `*trsv` oracle call site (commit `eec88b3`).
-  See `test/integration/REPORT.md` for the per-target breakdown.
+  For the per-target breakdown, run the tests and then
+  `python scripts/precision_report.py <staged>/build/precision_reports --out <staged>/build/REPORT.md`
+  from this checkout (the report is generated, not checked in).
 - MUMPS builds for all six extended arithmetics (q/x, e/y, m/w) plus
   the genuine dz/sc solvers, and passes a 774-configuration solver
   sweep (arithmetics × orderings × ICNTL options × np ≤ 4, MPFR

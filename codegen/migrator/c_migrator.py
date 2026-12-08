@@ -23,6 +23,7 @@ from .prefix_classifier import SymbolClassification
 from .target_mode import TargetMode
 from .templates import build_sub_vars, expand_template
 from .c.clone import (
+    C_IDENT_RE,
     apply_clone_transform,
     classify_blacs_stem,
     derive_routine_renames,
@@ -326,18 +327,11 @@ def _rewrite_split_includes(path: Path,
         path.write_text(new)
 
 
-# C identifier tokenizer used by the rename substituter. Cheap DFA
-# that the regex engine evaluates in one linear pass — replaces the
-# previous 1500+ alternation regex whose backtracking dominated C
-# migration time (90%+ of xblas runtime).
-_C_IDENT_RE = re.compile(r'[A-Za-z_]\w*')
-
-
 def _build_rename_regex(rename_map: dict[str, str]) -> tuple[re.Pattern, dict[str, str]]:
     """Build a tokenizer + lookup map for renaming routine names in C text.
 
     Strategy: scan the text for identifier-shaped tokens and dict-look
-    each one up. Returns ``(_C_IDENT_RE, combined)`` where ``combined``
+    each one up. Returns ``(C_IDENT_RE, combined)`` where ``combined``
     maps lowercase token → lowercase replacement (with and without the
     Fortran-style trailing underscore that the BLACS C bridge appends
     to call sites).
@@ -358,7 +352,7 @@ def _build_rename_regex(rename_map: dict[str, str]) -> tuple[re.Pattern, dict[st
     for old, new in rename_map.items():
         combined[old.lower()] = new.lower()
         combined[old.lower() + '_'] = new.lower() + '_'
-    return _C_IDENT_RE, combined
+    return C_IDENT_RE, combined
 
 
 # PBTYP_T C-callable BLACS binding pointers (pblas.h). Their Titlecase
@@ -694,8 +688,14 @@ def _apply_header_patches(output_dir: Path,
         else:
             before = patch.get('before')
             anchor = before or patch.get('after')
-            if anchor is None or anchor not in text:
-                continue
+            if anchor is None:
+                raise ValueError(
+                    f"header patch for {patch['file']}: needs one of "
+                    'at_bof, at_eof, before, after')
+            if anchor not in text:
+                raise ValueError(
+                    f"header patch for {patch['file']}: anchor "
+                    f'{anchor!r} not found')
             if before is not None:
                 text = text.replace(anchor, insert + '\n' + anchor, 1)
             else:
@@ -938,9 +938,7 @@ def _clone_precision_files(all_src_dirs: list[Path], src_dir: Path,
     entries = sorted(
         all_c_files,
         key=lambda f: (
-            not _is_double_key(
-                (f.stem[:-1] if f.stem.endswith('_') else f.stem).upper()
-            ),
+            not _is_double_key(logical_stem(f.stem).upper()),
             f.name,
         ),
     )
@@ -952,15 +950,15 @@ def _clone_precision_files(all_src_dirs: list[Path], src_dir: Path,
 
     for f in entries:
         has_underscore = f.stem.endswith('_')
-        routine = logical_stem(f.stem)
         # XBLAS bridge files (``BLAS_dgemv_x-f2c.c``) share the
         # routine stem of their parent ``BLAS_dgemv_x`` plus a
-        # decoration; strip it for the rename-map lookup and reapply
-        # to the output filename.
-        base_routine, decoration = _strip_decoration(routine)
-        upper_routine = base_routine.upper()
+        # decoration; it is stripped for the rename-map lookup and
+        # reapplied to the output filename.
+        stems = _stem_spellings(f.stem)
+        upper_routine = stems.base_upper
+        decoration = stems.decoration
 
-        if upper_routine in _skip or routine.upper() in _skip:
+        if stems.base_upper in _skip or stems.upper in _skip:
             continue
 
         # REDIST-style files like ``pdgemr.c`` / ``pdgemr2.c`` /
@@ -974,7 +972,7 @@ def _clone_precision_files(all_src_dirs: list[Path], src_dir: Path,
                 and classification.get_family(upper_routine) is not None):
             new_stem = rename_map[upper_routine].lower() + decoration
         else:
-            new_stem = _redist_clone_stem(base_routine, target_mode)
+            new_stem = _redist_clone_stem(upper_routine, target_mode)
             if new_stem is None:
                 continue
             new_stem = new_stem + decoration
@@ -1141,7 +1139,11 @@ def _migrate_generic_c_directory(src_dir: Path, output_dir: Path,
                                  template_vars, options, target_mode)
 
     # Insert real-type typedef into pblas.h for KIND targets so that
-    # migrated declarations (QREAL, QCOMPLEX etc.) resolve.
+    # migrated declarations (QREAL, QCOMPLEX etc.) resolve. It inserts
+    # only for scalapack_c, whose recipe has no KIND patch for pblas.h:
+    # the block ends up in the split sibling (qxpblas.h) that pxrot.c
+    # and friends include. For the pblas recipe the header_patches
+    # above already added the typedef, so this returns early.
     pblas_path = output_dir / 'pblas.h'
     if pblas_path.exists() and target_mode.c_header_mode == 'typedef':
         patch_pblas_header(pblas_path, template_vars)

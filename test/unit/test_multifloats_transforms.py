@@ -88,7 +88,7 @@ def test_multifloats_known_constants_excludes_rtmin_rtmax():
 
 @pytest.fixture
 def mf():
-    return load_target('multifloats')
+    return _MF
 
 
 @pytest.mark.parametrize('src,expected', [
@@ -318,19 +318,19 @@ def test_intrinsic_dimag_to_aimag(mf):
 def test_intrinsic_dconjg_to_conjg(mf):
     src = "      Y = DCONJG(Z)"
     out = replace_intrinsic_calls(src, mf)
-    assert 'CONJG(Z)' in out
+    assert out == '      Y = CONJG(Z)'
 
 
 def test_intrinsic_dabs_to_abs(mf):
     src = "      Y = DABS(X)"
     out = replace_intrinsic_calls(src, mf)
-    assert 'ABS(X)' in out
+    assert out == '      Y = ABS(X)'
 
 
 def test_intrinsic_dcos_to_cos(mf):
     src = "      Y = DCOS(X)"
     out = replace_intrinsic_calls(src, mf)
-    assert 'COS(X)' in out
+    assert out == '      Y = COS(X)'
 
 
 # ---------------------------------------------------------------------------
@@ -600,14 +600,14 @@ SYNTHETIC_LAPACK_F_OPENMP = """\
       DOUBLE PRECISION X(*)
 *     ..
 *     .. Parameters ..
-      DOUBLE PRECISION ONE, ZERO
-      PARAMETER (ONE=1.0D+0, ZERO=0.0D+0)
+      DOUBLE PRECISION ONE, ZERO, THRESH
+      PARAMETER (ONE=1.0D+0, ZERO=0.0D+0, THRESH=0.25D+0)
 *     ..
 *     .. Local Scalars ..
       INTEGER I
 *     ..
       DO 10 I = 1, N
-          X(I) = ZERO
+          X(I) = ZERO + THRESH
    10 CONTINUE
       RETURN
       END
@@ -631,12 +631,9 @@ def test_param_assignment_lands_below_implicit_none_with_openmp_directive(mf):
         return -1
 
     implicit_idx = first_index(lambda l: l.lstrip().upper().startswith('IMPLICIT NONE'))
-    # Match either a literal assignment (``ONE = real64x2(...)``) or the
-    # known-constant rename (``DD_ONE = ...``); the migrator may emit
-    # either depending on whether the constant is in its known table.
-    assignment_idx = first_index(
-        lambda l: l.lstrip().startswith(('ONE =', 'ZERO =', 'DD_ONE =', 'DD_ZERO ='))
-    )
+    # ONE and ZERO are known constants and are dropped; THRESH is not in
+    # the known table, so its PARAMETER becomes an executable assignment.
+    assignment_idx = first_index(lambda l: l.lstrip().startswith('THRESH ='))
     openmp_if_idx = first_index(lambda l: l.lstrip().startswith('#if defined(_OPENMP)'))
     openmp_endif_idx = first_index(lambda l: l.lstrip().startswith('#endif'))
 
@@ -647,14 +644,13 @@ def test_param_assignment_lands_below_implicit_none_with_openmp_directive(mf):
     # (Fortran allows USE + #if-guarded USE before IMPLICIT NONE).
     assert openmp_if_idx < implicit_idx
     assert openmp_endif_idx < implicit_idx
-    # The converted assignment(s) — if emitted at all — must land below
-    # IMPLICIT NONE. ZERO is a known constant that may be dropped; ONE
-    # is unknown and survives as an assignment in fixed-form.
-    if assignment_idx >= 0:
-        assert assignment_idx > implicit_idx, (
-            f'PARAMETER assignment at line {assignment_idx} '
-            f'must come AFTER IMPLICIT NONE at line {implicit_idx}'
-        )
+    # The converted assignment must be emitted and must land below
+    # IMPLICIT NONE.
+    assert assignment_idx >= 0, 'THRESH assignment missing from output'
+    assert assignment_idx > implicit_idx, (
+        f'PARAMETER assignment at line {assignment_idx} '
+        f'must come AFTER IMPLICIT NONE at line {implicit_idx}'
+    )
 
 
 def test_equivalence_no_diagnostic_after_sequence(mf, capsys):
@@ -669,10 +665,11 @@ def test_equivalence_no_diagnostic_after_sequence(mf, capsys):
         "      EQUIVALENCE (CR(1,1), CRV(1))\n"
         "      END\n"
     )
-    migrate_fixed_form(src, MigrationContext({}, mf))
+    out = migrate_fixed_form(src, MigrationContext({}, mf))
     captured = capsys.readouterr()
-    assert 'EQUIVALENCE' not in captured.err
-    assert 'Manual rewrite required' not in captured.err
+    assert captured.err == ''
+    assert '      TYPE(real64x2) CR(2,2), CRV(4)\n' in out
+    assert '      EQUIVALENCE (CR(1,1), CRV(1))\n' in out
 
 
 def test_equivalence_no_warning_for_integer_only(mf, capsys):
@@ -683,9 +680,10 @@ def test_equivalence_no_warning_for_integer_only(mf, capsys):
         "      EQUIVALENCE (A(1), B(1,1))\n"
         "      END\n"
     )
-    migrate_fixed_form(src, MigrationContext({}, mf))
+    out = migrate_fixed_form(src, MigrationContext({}, mf))
     captured = capsys.readouterr()
-    assert 'EQUIVALENCE' not in captured.err
+    assert captured.err == ''
+    assert out == src
 
 
 SYNTHETIC_LAPACK_FREE_FORM = """\
@@ -912,3 +910,37 @@ def test_rewrite_mpi_sum_handles_mpi_reduce_scatter(mf):
     out = _mpi_rewrite(src, mf)
     assert 'MPI_MM_SUM' in out
     assert 'MPI_SUM' not in out
+
+
+def test_data_under_cpp_guard_keeps_the_guard():
+    """A DATA statement inside #if / #else becomes an assignment under
+    the same condition, as convert_parameter_stmts does for PARAMETER."""
+    from migrator.fortran.params import convert_data_stmts
+    src = ('      SUBROUTINE FOO\n'
+           '      DOUBLE PRECISION A, B\n'
+           '#if defined(VARIANT)\n'
+           '      DATA A / 1.5D0 /\n'
+           '#else\n'
+           '      DATA A / 2.5D0 /\n'
+           '#endif\n'
+           '      DATA B / 3.5D0 /\n'
+           '      END\n')
+    _, assignments, _ = convert_data_stmts(src, load_target('multifloats'))
+    assert [a for _, a in assignments] == [
+        '#if defined(VARIANT)\n      A = 1.5D0\n#endif\n',
+        '#if !((defined(VARIANT)))\n      A = 2.5D0\n#endif\n',
+        '      B = 3.5D0\n',
+    ]
+
+
+@pytest.mark.parametrize('tail', ['\n', ''])
+def test_nuke_multifloats_params_keeps_the_final_newline(tail):
+    """The pass returns the file's last line with the ending it came with."""
+    from migrator.fortran.params import nuke_multifloats_params
+    src = ('subroutine foo\n'
+           '   real(wp), parameter :: zero = 0.0_wp\n'
+           '   x = zero\n'
+           'end subroutine' + tail)
+    out = nuke_multifloats_params(src, {}, load_target('multifloats'))
+    assert out.endswith('end subroutine' + tail)
+    assert out.count('\n') == src.count('\n')

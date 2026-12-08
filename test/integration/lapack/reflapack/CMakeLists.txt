@@ -57,13 +57,6 @@ set(_reflap_srcs ${_reflap_f} ${_reflap_F} ${_reflap_f90} ${_reflap_F90})
 list(FILTER _reflap_srcs EXCLUDE REGEX "/(dsgesv|zcgesv|dsposv|zcposv|dsgels|zcgels)\\.[fF]9?0?$")
 list(FILTER _reflap_srcs EXCLUDE REGEX "/(dlag2s|slag2d|zlag2c|clag2z|dlat2s|zlat2c)\\.[fF]9?0?$")
 
-# Skip target-specific auxiliary modules (la_*_mf / la_*_ep and the
-# per-target la_*_{ey,qx,mw} pairs are for targets that don't use the
-# standard -freal-8-real-16 promotion; the _mw pair even ``USE``s the
-# multifloats module, which doesn't exist in kind10/kind16 builds).
-list(FILTER _reflap_srcs EXCLUDE REGEX "la_constants_(mf|ep|ey|qx|mw)")
-list(FILTER _reflap_srcs EXCLUDE REGEX "la_xisnan_(mf|ep|ey|qx|mw)")
-
 # Skip iparam2stage.F. It is a precision-independent INTEGER function
 # (no FP argument promotion). Migrated call sites don't use it at all:
 # codegen/recipes/lapack.yaml's extra_renames reroutes every

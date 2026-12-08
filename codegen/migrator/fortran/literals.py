@@ -9,7 +9,7 @@ import re
 from ..target_mode import TargetMode
 from .lex import (
     _FORTRAN_OP_RE, _INT_CALL_RE, _NINT_CALL_RE, _STRING_SPLIT_RE,
-    match_paren, split_top_level_commas,
+    is_comment_line, match_paren, split_top_level_commas,
 )
 from .keepkind import has_keepkind_marker
 
@@ -203,7 +203,7 @@ def _rewrite_int_kind_on_real64x2(
     """
     if target_mode.intrinsic_mode != 'wrap_constructor':
         return line
-    if not line or line[0] in ('C', 'c', '*', '!'):
+    if not line or is_comment_line(line):
         return line
     lower = line.lower()
     # ``int (`` with whitespace before the paren is also a valid call;
@@ -266,7 +266,7 @@ def _rewrite_int_of_complex(line: str, complex_names: set[str]) -> str:
     """
     if not complex_names or not line:
         return line
-    if line[0] in ('C', 'c', '*', '!'):
+    if is_comment_line(line):
         return line
 
     def _process(name_re: re.Pattern, src: str) -> str:

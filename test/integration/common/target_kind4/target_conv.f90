@@ -3,7 +3,7 @@
 ! kind4 is the unmigrated single-precision (REAL(KIND=4)) baseline:
 ! plain Netlib s/c routines compared against the quad reference.
 ! q2t_r casts down to single (~7 decimal digits); t2q_r promotes back
-! up. The kind4 column in tests/RESULT.md is both a precision floor
+! up. The kind4 column of the generated RESULT.md is both a precision floor
 ! and an independent sanity-check on the quad reference — it touches
 ! none of the -freal-8-real-16 promotion machinery, so a kind4 row
 ! that disagrees by far more than ~7 digits flags an issue with the

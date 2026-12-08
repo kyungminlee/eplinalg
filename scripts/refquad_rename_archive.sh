@@ -59,6 +59,11 @@ fi
 # Split remaining args into siblings and excludes. Avoid bash arrays
 # so the script runs under dash / sh too (the CMake call sites invoke
 # `sh ${SCRIPT}` directly).
+siblings_file=
+excludes_file=
+syms=
+exclset=
+trap 'rm -f "$syms" "$exclset" "$siblings_file" "$excludes_file"' EXIT
 siblings_file=$(mktemp)
 excludes_file=$(mktemp)
 while [ $# -gt 0 ]; do
@@ -122,7 +127,6 @@ nm_pairs_of "$ar" | sort -u > "$snapshot"
 # whose names don't fit the pattern) stay un-renamed.
 syms=$(mktemp)
 exclset=$(mktemp)
-trap 'rm -f "$syms" "$exclset" "$siblings_file" "$excludes_file"' EXIT
 
 # Snapshot lines are now `<orig_symbol> <new_symbol>` pairs covering
 # both Fortran-mangled (`<name>_` -> `<name>_quad_`) and gfortran

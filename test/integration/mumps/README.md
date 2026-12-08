@@ -5,8 +5,8 @@ Mirrors the tests/blas / tests/lapack pattern: every check happens at
 `REAL(KIND=16)`, the migrated `${LIB_PAIR_PREFIX}mumps` archive
 (`qxmumps` / `eymumps` / `mwmumps` for kind16 / kind10 / multifloats) is
 exercised both from Fortran (`call qmumps(id)`) and from C
-(`qmumps_c(&id)` via the bridge described in
-[`c/include/qmumps_c.h`](c/include/qmumps_c.h)), and per-case JSON
+(`qmumps_c(&id)`, declared in the `qmumps_c.h` that staging generates
+into `<staged>/_mumps_c_include/`), and per-case JSON
 reports are written under `<build>/precision_reports/` for the standard
 aggregator. All three targets pass 26/26 mumps ctests under
 `linux-impi` (see the B4 entry in `CHANGELOG.md`).

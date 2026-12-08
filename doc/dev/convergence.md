@@ -30,9 +30,10 @@ halves with `_canonicalize_for_compare` — the heavy normalizer
 unwrapping, prefix-token folding). It needs only the recipe; no
 on-disk output directory is involved.
 
-`migrator run` chains migrate → diverge → verify → build, so
-convergence is checked on every full-pipeline invocation and exits
-non-zero when any pair diverges. CI gates on the exit code.
+`migrator run` chains migrate → diverge → verify and exits non-zero
+when any pair diverges. CI does not gate on it: the release workflow
+runs `migrator diverge --full` per library and writes the result to
+the job summary, ignoring the exit code.
 
 The report itself is returned as a structured list by
 `pipeline.run_divergence_report` — see `codegen/migrator/pipeline.py`

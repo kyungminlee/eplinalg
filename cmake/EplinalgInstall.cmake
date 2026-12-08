@@ -559,9 +559,10 @@ endif()
 #   1. ``_mumps_upstream_include/*.h`` — upstream's dmumps_c.h,
 #      zmumps_c.h, dmumps_struc.h, mumps_compat.h and the plain-
 #      ``double`` mumps_c_types.h (extended, not overwritten, below).
-#   2. ``tests/mumps/c/include/mumps_int_def.h`` — fixed 32-bit
-#      MUMPS_INT stub (upstream's is generated from a .in template).
-#   3. ``tests/mumps/target_${TARGET_NAME}/c/include/*.h`` — the
+#   2. ``_mumps_c_include/mumps_int_def.h`` — upstream's 32-bit
+#      ``mumps_int_def32_h.in`` (upstream's build generates the header).
+#   3. the rest of ``_mumps_c_include/`` (generated at stage time by
+#      codegen/migrator/mumps_c_headers.py) — the
 #      standalone wrappers ``qmumps_c.h`` / ``xmumps_c.h`` (each carries
 #      its own widened widths inline; a consumer ``#include <qmumps_c.h>``
 #      needs only layers 1-2 for mumps_compat.h / mumps_int_def.h) plus
@@ -575,12 +576,8 @@ if(NOT BASELINE_BUILD AND TARGET ${LIB_PAIR_PREFIX}mumps)
             DESTINATION include/mumps
             FILES_MATCHING PATTERN "*.h")
     endif()
-    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/mumps/c/include/mumps_int_def.h)
-        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/tests/mumps/c/include/mumps_int_def.h
-            DESTINATION include/mumps)
-    endif()
-    if(IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests/mumps/target_${TARGET_NAME}/c/include)
-        install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests/mumps/target_${TARGET_NAME}/c/include/
+    if(IS_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/_mumps_c_include)
+        install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/_mumps_c_include/
             DESTINATION include/mumps
             FILES_MATCHING PATTERN "*.h")
     endif()
@@ -595,19 +592,19 @@ if(NEEDS_MULTIFLOATS)
     # way the header-only C++ core is). A find_package consumer therefore has
     # to link libmultifloatsf itself, so it must be installed as its own
     # package. The FetchContent'd multifloats sub-build gates its own install
-    # off (MULTIFLOATSF_INSTALL_PRECOMPILED_MOD, and it is EXCLUDE_FROM_ALL),
-    # so we install the target from here. Non-MPI, clean interface (PRIVATE
+    # off (MULTIFLOATSF_INSTALL_PRECOMPILED_MOD), so we install the target
+    # from here. Non-MPI, clean interface (PRIVATE
     # includes only), so no DEPENDS / MPI tag. Built on demand as a link
     # dependency of the m/w targets (which ARE in ALL), so the archive exists
-    # by install time despite EXCLUDE_FROM_ALL.
+    # by install time.
     # The C++ double-double *core* ``multifloats`` (extern "C" adddd / cadddd /
     # sindd / csqrtdd … from multifloats_math.cc) is a genuine link dependency:
     # the Fortran module procedures in libmultifloatsf call straight into these
     # C-ABI functions, and they are NOT baked into any m/w archive (only
     # header-instantiated template ops are). The FetchContent'd sub-build already
     # installs it as package ``multifloats`` under namespace ``multifloats::``
-    # (add_subdirectory EXCLUDE_FROM_ALL excludes it from the default *build*
-    # target, but the sub-build's install() rules still run), so we do NOT
+    # (it is add_subdirectory'd without EXCLUDE_FROM_ALL for exactly this
+    # reason; see CMakeLists.txt), so we do NOT
     # re-install it here — doing so would place ``multifloats`` in a second
     # export set and break install(EXPORT multifloatsfTargets), which requires
     # its dependency to live in exactly one. We only wire multifloatsf's Config

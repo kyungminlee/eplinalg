@@ -4,7 +4,7 @@
 program test_ztgsna
     use prec_kinds,      only: ep
     use prec_report,     only: report_init, report_case, report_finalize
-    use compare,         only: max_rel_err_vec
+    use compare,         only: max_rel_err_vec, sort_desc
     use test_data,       only: gen_matrix_complex
     use target_lapack,   only: target_name, target_eps, target_ztgsna
     use ref_quad_lapack, only: zgeqrf, zunmqr, zgghrd, zhgeqz, ztgevc, ztgsna
@@ -60,7 +60,7 @@ program test_ztgsna
         deallocate(work, iwork)
         call target_ztgsna('B', 'A', select, n, A_s, n, B_s, n, VL, n, VR, n, &
                            s_g, dif_g, mm, mout, info)
-        call sort_desc_local(s_r, mout); call sort_desc_local(s_g, mout)
+        call sort_desc(s_r, mout); call sort_desc(s_g, mout)
         err = max_rel_err_vec(s_g(1:mout), s_r(1:mout))
         tol = 256.0_ep * real(n, ep)**2 * target_eps
         write(label, '(a,i0)') 'n=', n
@@ -69,18 +69,4 @@ program test_ztgsna
                    VL, VR, select, s_r, dif_r, s_g, dif_g)
     end do
     call report_finalize()
-contains
-    subroutine sort_desc_local(x, m)
-        real(ep), intent(inout) :: x(:)
-        integer,  intent(in)    :: m
-        integer :: ii, jj
-        real(ep) :: tt
-        do ii = 1, m - 1
-            do jj = ii + 1, m
-                if (x(ii) < x(jj)) then
-                    tt = x(ii); x(ii) = x(jj); x(jj) = tt
-                end if
-            end do
-        end do
-    end subroutine
 end program test_ztgsna

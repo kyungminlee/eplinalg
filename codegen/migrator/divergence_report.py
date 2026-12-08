@@ -45,7 +45,7 @@ def run_divergence_report(recipe_path: Path, target_mode=None,
     """
     config = prepare_recipe(recipe_path, project_root)
 
-    _symbols, classification, rename_map = classify_and_rename(
+    _symbols, classification, rename_map, _own_count = classify_and_rename(
         config, target_mode, project_root)
 
     # Group eligible source files by their target output name.

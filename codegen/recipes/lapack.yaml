@@ -46,6 +46,15 @@ extra_migrate_files:
   - codegen/recipes/lapack/extras/ilaenv_ep.f
   - codegen/recipes/lapack/extras/ilaenv2stage_ep.f
   - codegen/recipes/lapack/extras/iparam2stage_ep.F
+  # Per-target LA_CONSTANTS / LA_XISNAN siblings (see copy_files
+  # below). Also new modules with no upstream counterpart, so they
+  # live here and extern/lapack-3.12.1/ stays the pristine tarball.
+  - codegen/recipes/lapack/extras/la_constants_ey.F90
+  - codegen/recipes/lapack/extras/la_constants_qx.F90
+  - codegen/recipes/lapack/extras/la_constants_mw.f90
+  - codegen/recipes/lapack/extras/la_xisnan_ey.F90
+  - codegen/recipes/lapack/extras/la_xisnan_qx.F90
+  - codegen/recipes/lapack/extras/la_xisnan_mw.f90
 
 # Patches applied to staged sources before migration. Unified diffs
 # vs upstream Netlib LAPACK 3.12.1. See doc/upstream-bugs/lapack.md
@@ -198,6 +207,17 @@ patches:
   # above). sgges calls XERBLA at error path but doesn't declare it.
   # (audit 2026-05-11)
   - sgges.f.patch
+  #  ?geqp3rk C/Z halves read MAXC2NRM uninitialised: the
+  # "MAXC2NRM = RWORK( KP1 )" assignment that follows the I?AMAX is
+  # simply absent, yet the next statement branches on
+  # ?ISNAN( MAXC2NRM ). s/dgeqp3rk both have it. Whether the stale
+  # stack slot decodes to something harmless decides the outcome:
+  # as binary64 it read back as a subnormal (all guards fall
+  # through, right answer by luck), as x87 80-bit it read back as
+  # NaN and the routine returned K=0 without factorising, which is
+  # the kind10-only lapack_test_zgeqp3rk failure. (audit 2026-08-19)
+  - zgeqp3rk.f.patch
+  - cgeqp3rk.f.patch
   #  ?laqz2 LWORK INFO -26 → -25
   - zlaqz2.f.patch
   - claqz2.f.patch        # sibling: same fix
@@ -456,6 +476,8 @@ asymmetric_patches:
   - clarf1l.f.patch        # ditto
   - zlarf1f.f.patch        # no slarf1f/dlarf1f patch shipped
   - clarf1f.f.patch        # ditto
+  - zgeqp3rk.f.patch       # sgeqp3rk/dgeqp3rk already assign MAXC2NRM
+  - cgeqp3rk.f.patch       # ditto
   - zrscl.f.patch          # no srscl/drscl patch shipped (real halves already correct)
   - crscl.f.patch          # ditto (doc-header only)
   - zlaqz0.f.patch         # no slaqz0/dlaqz0 patch shipped

@@ -15,7 +15,7 @@ to a genuine multi-rank default (see `test/integration/mumps/TODO.md`, and the d
 `fortran/test_?mumps_icntl_io.f90`).
 
 The reference line numbers below are into the vendored source
-`extern/MUMPS_5.8.2/src/?sol_driver.F` (the `?` is `d`/`z`/… per arithmetic).
+`extern/MUMPS_5.9.2/src/?sol_driver.F` (the `?` is `d`/`z`/… per arithmetic).
 
 ---
 
@@ -34,7 +34,7 @@ family of arrays).
 
 must be **associated only on the host rank (`myid == 0`)** and must be left
 **null on every slave rank**. The solve driver explicitly rejects any non-master
-rank that has them associated (`?sol_driver.F`, roughly lines 1122–1147). The
+rank that has them associated (`?sol_driver.F`, roughly lines 1175–1202). The
 host-side dense-RHS validator (`?MUMPS_CHECK_DENSE_RHS`, in `?mumps_driver.F`)
 independently requires them present and correctly sized *on the host*, so the
 two checks together pin down exactly one legal layout.

@@ -57,12 +57,12 @@ symbols); if one ever sneaks in, the staged-header ABI assertion in
 import re
 from pathlib import Path
 
+from .c.clone import C_IDENT_RE
 from .fortran.renames import replace_routine_names
 
 #: Prefix applied to every manifest name.
 PRIVATIZE_PREFIX = 'ep_'
 
-_C_IDENT_RE = re.compile(r'[A-Za-z_]\w*')
 _C_INCLUDE_RE = re.compile(r'\s*#\s*include\b')
 _FORTRAN_CALLABLE_RE = re.compile(r'[A-Za-z]\w*_')
 
@@ -111,7 +111,7 @@ def privatize_c_text(text: str, c_map: dict[str, str]) -> str:
         if _C_INCLUDE_RE.match(line):
             out_lines.append(line)
         else:
-            out_lines.append(_C_IDENT_RE.sub(_sub, line))
+            out_lines.append(C_IDENT_RE.sub(_sub, line))
     return '\n'.join(out_lines)
 
 

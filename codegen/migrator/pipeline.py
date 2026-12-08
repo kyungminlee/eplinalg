@@ -2,7 +2,7 @@
 
 Usage:
     from migrator.pipeline import run_migration
-    run_migration(recipe_path, output_dir, target_mode=16)
+    run_migration(recipe_path, output_dir, target_mode=load_target('kind16'))
 """
 
 import os
@@ -408,17 +408,21 @@ def _scan_extra_dirs(extra_dirs: list[Path],
 
 
 def _collect_all_symbols(config: RecipeConfig,
-                         project_root: Path | None) -> set[str]:
+                         project_root: Path | None) -> tuple[set[str], int]:
     """Scan the recipe plus every transitive dependency — including
     each dependency's ``extra_symbol_dirs`` — so the rename map
     covers kernels a dependency exposes indirectly (e.g. LAPACK's
-    INSTALL/slamch.f reached via scalapack → lapack)."""
+    INSTALL/slamch.f reached via scalapack → lapack).
+
+    Returns ``(symbols, own_count)``; ``own_count`` is the number of
+    symbols found in the recipe's own ``source_dir`` alone."""
     own_c_types = tuple(config.c_return_types)
     symbols = scan_symbols(
         config.source_dir, config.language,
         config.extensions,
         extra_c_return_types=own_c_types,
     )
+    own_count = len(symbols)
     symbols |= _scan_extra_dirs(config.extra_symbol_dirs, own_c_types)
 
     seen: set[Path] = set()
@@ -438,7 +442,7 @@ def _collect_all_symbols(config: RecipeConfig,
         )
         symbols |= _scan_extra_dirs(dep_cfg.extra_symbol_dirs, dep_c_types)
         queue.extend(dep_cfg.depends)
-    return symbols
+    return symbols, own_count
 
 
 class ClassifiedSymbols(NamedTuple):
@@ -446,6 +450,7 @@ class ClassifiedSymbols(NamedTuple):
     symbols: set[str]
     classification: object          # prefix_classifier.SymbolClassification
     rename_map: dict[str, str]
+    own_count: int                  # symbols from the recipe's own source_dir
 
 
 def classify_and_rename(config: RecipeConfig, target_mode: TargetMode,
@@ -457,11 +462,11 @@ def classify_and_rename(config: RecipeConfig, target_mode: TargetMode,
     :func:`run_migration` here and ``divergence_report`` — so the two
     cannot drift on which symbols are in scope or which renames apply.
     """
-    symbols = _collect_all_symbols(config, project_root)
+    symbols, own_count = _collect_all_symbols(config, project_root)
     classification = classify_symbols(symbols)
     rename_map = classification.build_rename_map(target_mode)
     rename_map = _apply_extra_renames(rename_map, config, target_mode)
-    return ClassifiedSymbols(symbols, classification, rename_map)
+    return ClassifiedSymbols(symbols, classification, rename_map, own_count)
 
 
 def run_c_migration(config: RecipeConfig, output_dir: Path,
@@ -548,7 +553,7 @@ def _print_divergences(result: dict, limit: int = 10) -> None:
 
 
 def run_migration(recipe_path: Path, output_dir: Path,
-                  target_mode=None, dry_run: bool = False,
+                  target_mode: TargetMode, dry_run: bool = False,
                   project_root: Path | None = None,
                   parser: str | None = None,
                   parser_cmd: str | None = None) -> dict:
@@ -557,7 +562,8 @@ def run_migration(recipe_path: Path, output_dir: Path,
     Args:
         recipe_path: Path to the YAML recipe file.
         output_dir: Where to write migrated files.
-        target_mode: 10 or 16.
+        target_mode: The :class:`TargetMode` to migrate to (see
+            ``target_mode.load_target``).
         dry_run: If True, show what would be done without writing.
         project_root: Project root for resolving relative paths.
         parser: Parse tree backend: ``'flang'``, ``'gfortran'``, or
@@ -579,13 +585,7 @@ def run_migration(recipe_path: Path, output_dir: Path,
 
     # Scan symbols and classify precision families
     print('Scanning symbols...')
-    own_symbols = scan_symbols(
-        config.source_dir, config.language,
-        config.extensions,
-        extra_c_return_types=tuple(config.c_return_types),
-    )
-    own_count = len(own_symbols)
-    symbols, classification, rename_map = classify_and_rename(
+    symbols, classification, rename_map, own_count = classify_and_rename(
         config, target_mode, project_root)
 
     # NOTE: target_mode.known_constants (ZERO/ONE/...) are handled
@@ -649,8 +649,7 @@ def run_migration(recipe_path: Path, output_dir: Path,
         # migrated TU at the ``<pair>``-prefixed sibling; the pass must
         # leave those originals byte-identical and rename only the
         # siblings, which carry the extended stack's public C surface.
-        split = result.get('split_headers') if isinstance(result, dict) \
-            else None
+        split = result.get('split_headers')
         pristine_originals = frozenset(
             output_dir / name for name in (split or {}))
         n_privatized = privatize_tree(output_dir, config.privatize_symbols,

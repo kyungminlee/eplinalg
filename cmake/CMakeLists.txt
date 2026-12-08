@@ -173,6 +173,11 @@ if(MPI_LIB_TAG AND NOT "${MPI_LIB_TAG}" STREQUAL "${MPI_TAG}")
 endif()
 
 # ── Multifloats (conditional) ────────────────────────────────────────
+# The one multifloats version eplinalg is developed against. It is the default
+# for both the binary-release path (MULTIFLOATS_VERSION) and the FetchContent
+# source build (MULTIFLOATS_GIT_TAG). Bump as releases land.
+set(_mf_pinned "v0.14.0")
+
 # _multifloats_use_binary_release() — default acquisition path. Downloads the
 # upstream multifloats binary release and wires up the same two targets the
 # source build produced, so nothing downstream changes:
@@ -196,7 +201,6 @@ macro(_multifloats_use_binary_release)
     include(CheckFortranSourceCompiles)
 
     # 1. Resolve the release version.
-    set(_mf_pinned "v0.8.2")   # latest known good — bump as releases land
     if(NOT DEFINED MULTIFLOATS_VERSION OR MULTIFLOATS_VERSION STREQUAL "")
         set(MULTIFLOATS_VERSION "${_mf_pinned}"
             CACHE STRING "multifloats binary-release tag ('latest' to auto-resolve)")
@@ -342,6 +346,9 @@ if(NEEDS_MULTIFLOATS)
     # ourselves from the release's shipped, pre-expanded source, so its
     # version-locked .mod stays under our exact toolchain and the
     # eplinalg::multifloatsf install/export path is unchanged.
+    option(MULTIFLOATS_FROM_SOURCE
+        "Build multifloats from git source instead of downloading the binary release"
+        OFF)
     if(DEFINED MULTIFLOATS_DIR OR MULTIFLOATS_FROM_SOURCE)
         find_program(FYPP_EXECUTABLE fypp REQUIRED)
         # Use the multifloats top-level directory (not src/ and fsrc/
@@ -386,7 +393,8 @@ if(NEEDS_MULTIFLOATS)
             # v0.6.0 is the floor: earlier tags leak ${CMAKE_SOURCE_DIR}
             # include paths when add_subdirectory'd (upstream issue #23) and
             # are not supported here.
-            set(MULTIFLOATS_GIT_TAG "v0.6.0"
+            # The default is the same pin the binary-release path uses.
+            set(MULTIFLOATS_GIT_TAG "${_mf_pinned}"
                 CACHE STRING "Git tag/branch/commit for multifloats (>= v0.6.0)")
             message(STATUS "Fetching multifloats from ${MULTIFLOATS_GIT_REPO} (${MULTIFLOATS_GIT_TAG})")
             FetchContent_Declare(multifloats_fetch
@@ -423,6 +431,12 @@ endif()
 # the quad analogue of the multifloats bridge, but plain C (no C++, no
 # FetchContent, no custom datatypes).
 if(NEEDS_QUAD_MPI)
+    # Fail at configure, not mid-compile, on an MPI without the two
+    # 16-byte datatypes every kind16 MPI source uses.
+    if(MPI_C_FOUND)
+        include(${CMAKE_CURRENT_SOURCE_DIR}/CheckMpiReal16.cmake)
+        check_mpi_real16()
+    endif()
     # quad_mpi / quad_mpi_f — first-party MPI bridge for the kind16
     # (__float128) arithmetic, a standalone library under runtime/ with its
     # own CMakeLists.txt defining both targets. staging.py copies
@@ -542,13 +556,10 @@ endif()
 # slag2d, zlag2c, clag2z, dlat2s, zlat2c) are excluded — they don't
 # promote under -freal-8-real-16, but the whole point of the standard
 # archive is to NOT promote, so these are simply left out for parity
-# with the migrated archive's skip list. Extended-precision-only
-# helper modules (la_constants_{ey,qx,mw} / la_xisnan_{ey,qx,mw}) are
-# excluded — they only make sense in the migrated archive since they
-# reference extended / quad / multifloats kinds.
+# with the migrated archive's skip list.
 add_standard_fortran_library(lapack
     ${CMAKE_CURRENT_SOURCE_DIR}/_reflapack_src
-    EXCLUDE_REGEX "/(dsgesv|zcgesv|dsposv|zcposv|dsgels|zcgels|dlag2s|slag2d|zlag2c|clag2z|dlat2s|zlat2c|la_constants_ey|la_constants_qx|la_constants_mw|la_xisnan_ey|la_xisnan_qx|la_xisnan_mw)\\.([fF]|[fF]90)$")
+    EXCLUDE_REGEX "/(dsgesv|zcgesv|dsposv|zcposv|dsgels|zcgels|dlag2s|slag2d|zlag2c|clag2z|dlat2s|zlat2c)\\.([fF]|[fF]90)$")
 if(TARGET lapack AND TARGET blas)
     target_link_libraries(lapack PUBLIC blas)
 endif()
@@ -844,7 +855,7 @@ endif()
 # typed q/x solvers, the C bridge, and the genuine dz/sc solvers.
 include(${CMAKE_CURRENT_SOURCE_DIR}/EplinalgMumps.cmake)
 
-# 10. libmpiseq — sequential MPI stub from MUMPS 5.8.2 upstream, a
+# 10. libmpiseq — sequential MPI stub from MUMPS 5.9.2 upstream, a
 # standalone library under runtime/ like the multifloats-mpi and
 # quad-mpi bridges. Its CMakeLists (runtime/mpiseq/) holds the full
 # ABI-matching story; the first-party stub sources live next to it.

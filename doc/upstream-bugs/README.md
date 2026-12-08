@@ -1,10 +1,10 @@
 # Upstream bugs in vendored Netlib sources
 
-*Last catalogued: 2026-05-11*
+*Last catalogued: 2026-08-19*
 
 This document catalogues bugs found in the vendored upstream sources
 (`extern/lapack-3.12.1/`, `extern/scalapack-2.2.3/`,
-`extern/MUMPS_5.8.2/`) that the migrator works around without
+`extern/MUMPS_5.9.2/`) that the migrator works around without
 editing `extern/`. Each entry records the symptom, root cause, and
 the in-tree workaround.
 
@@ -12,7 +12,7 @@ Per-library catalogues:
 
 - [`lapack.md`](lapack.md) — LAPACK 3.12.1
 - [`scalapack.md`](scalapack.md) — ScaLAPACK 2.2.3 (and PBLAS)
-- [`mumps.md`](mumps.md) — MUMPS 5.8.2
+- [`mumps.md`](mumps.md) — MUMPS (found in 5.8.2; not reproduced on 5.9.1 or the vendored 5.9.2)
 - [`lapack-nits.md`](lapack-nits.md) — LAPACK 3.12.1 cosmetic dead declarations (catalogued, not patched)
 
 The shared sections below — audit methodology, the consolidated bug
@@ -79,6 +79,64 @@ Bugs surfaced via five distinct audit passes:
     (complex-half asymmetry).
 11. **Doc-header `\brief \b NAME` consistency** (already covered in #7
     above). 1 bug.
+13. **Read-before-definition sweep** — for every program unit,
+    parse the `.. Local Scalars ..` declarations, then walk the
+    executable statements in source order and classify each local's
+    *first* occurrence as a definition (assignment LHS, DO index,
+    CALL/READ actual argument) or a use. Flag the uses. 2 110 LAPACK
+    SRC files → 20 hits, 147 BLAS files → **0**, 1 341 ScaLAPACK
+    files → 29 hits. After triage: **1 real bug** (`?geqp3rk`
+    `MAXC2NRM`, L13 — the only consequential one in either tree) and
+    2 inert ScaLAPACK residues (`p?laqr5` `JBCMPZ`, `p?trsen`
+    `SCALE`, both documented in `scalapack.md`, neither patched).
+    Everything else was a false positive: GO TO-reordered flow
+    (`p?gebal`), loop-carried values guarded by `IF( I.GT.1 )`
+    (`?lahr2`/`?lahrd`), and dummy arguments misfiled into the Local
+    Scalars block (`?gbsvxx` `KL`/`KU`). Note that
+    `gfortran -O2 -Wuninitialized -Wmaybe-uninitialized` is silent on
+    L13 — the variable is passed by reference to `DISNAN`, so the
+    compiler must assume the callee defines it. That is why this
+    sweep needed a purpose-built scanner rather than a compiler flag.
+
+14. **Dynamic uninitialized-read sweep** (`-finit-real=snan
+    -finit-integer=-2147483647 -finit-logical=true -ffpe-trap=invalid
+    -fbacktrace`) — the path-sensitive complement to #13. Rebuild the
+    whole test suite with those flags and run every test; any read of
+    an undefined REAL becomes a SIGFPE with a backtrace, which ctest
+    reports as `***Exception: Numerical`. Two trees were built:
+    LAPACK+BLAS+XBLAS (786 tests, 33 traps) and the full stack with
+    ScaLAPACK+MUMPS (347 additional tests, 8 traps). After triage,
+    **no new library bug**. The 41 traps break down as:
+
+    * 15 in `ieeeck.f` — LAPACK's IEEE-support probe *deliberately*
+      computes `POSINF + NEGINF`, `POSINF / POSINF`, `POSINF*ZERO`
+      and `NEGINF*NEGZRO`, which is fundamentally incompatible with
+      `-ffpe-trap=invalid`. Reached via `?lasq2 <- ?lasq1 <- ?bdsqr`.
+    * 1 in `lapack_test_disnan` — the test feeds NaN on purpose.
+    * 24 in the *generated test wrappers*, not in library code. Two
+      shapes: (a) the wrapper converts the whole output array back to
+      quad (`t2q_r`/`t2q_c`) even when the routine documents an entry
+      as conditionally-referenced — e.g. `target_pdtrsen` does
+      `S = t2q_r(S_t)` although the test passes `JOB='N'`, and
+      `target_drotmg` converts all five `DPARAM` slots although
+      `?ROTMG` writes only the flag-selected ones; (b) the
+      `LWORK = -1` branch converts outputs a workspace query never
+      sets — all four `p?con` wrappers do `rcond = t2q_r(rcond_t)`
+      inside the query branch. `target_pdtrord` is the mirror image:
+      its query branch passes an *uninitialised* `Tt`, and
+      `PDTRORD` scans `T`'s subdiagonal for 2×2 blocks before
+      returning the workspace size, so it reads it. None of these
+      affect released library code; they are harness robustness
+      notes only.
+    * 1 in `zgeqp3rk.f` — the sweep independently rediscovered L13 in
+      the unpatched vendored reference copy under `_reflapack_src/`,
+      which is a useful cross-validation of both the fix and the
+      method.
+
+    Caveat: the quad reference path is effectively uninstrumented,
+    because `real(16)` is `__float128` from libquadmath (software
+    emulation) and does not raise hardware FP exceptions.
+
 12. **Build-system registration drift** — verify CMakeLists.txt
     listings match the actual file set in SRC. LAPACK 2 055 SRC files
     + 56 in DEPRECATED, all registered correctly. ScaLAPACK 678/678
@@ -100,6 +158,7 @@ Bugs surfaced via five distinct audit passes:
 | L10 | `sgelss.f` ILAENV-estimated workspace | Workspace | — (S) | conv |
 | L11 | `sgejsv.f` JOBA='L' should be 'G' | Numerical | — (S) | conv |
 | L12 | `zla_syrfsx_extended.f` reports 'ZLA_HERFSX_EXTENDED' | Diag | ✓ Z | conv |
+| L13 | `?geqp3rk.f` C/Z read `MAXC2NRM` uninitialised (no factorisation under x87 80-bit) | Numerical | ✓ C, Z | read-before-def |
 | **X01** | `?orbdb.f`/`?unbdb.f` `'xORBDB'` placeholder (all 4 halves) | Diag | ✓ D, Z | xerbla |
 | **X02** | `bdtrexc.f`/`bstrexc.f` line 173 `'DTREXC'` typo | Diag | ✓ D | xerbla |
 | **X03** | `?pttrsv.f` reports `'?PTTRS'` not `'?PTTRSV'` (all 4) | Diag | ✓ D, Z | xerbla |
@@ -138,7 +197,7 @@ Bugs surfaced via five distinct audit passes:
 | S15 | `pzlarz.f`/`pzlarzc.f` SIDE='L' missing ZLACGV; ZGERC vs ZGERU | Numerical | ✓ Z | runtime |
 | S16 | `p?larz.f`/`p?larzc.f` PBxTRNV reads M where L stored | Memory | ✓ all | runtime |
 | S17 | `pzungql.f`/`pzunml2.f` PB_TOPGET should be PB_TOPSET | Restore | ✓ Z | runtime |
-| M01 | MUMPS 5.8.2 SIGSEGV on bad-input cases | Robustness | — | runtime |
+| M01 | MUMPS 5.8.2 SIGSEGV on bad-input cases (not reproduced on 5.9.1 / 5.9.2) | Robustness | — | runtime |
 
 **Severity legend:**
 - *Memory*: out-of-bounds read/write, possible corruption.

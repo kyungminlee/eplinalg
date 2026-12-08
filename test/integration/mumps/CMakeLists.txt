@@ -2,7 +2,7 @@
 #
 # Mirrors tests/lapack/CMakeLists.txt with two extras:
 #   1. C-side bridge — upstream mumps_c.c is compiled twice (Q + X arith)
-#      against target_${TARGET_NAME}/c/include/'s mumps_c_types_extended.h
+#      against the generated _mumps_c_include/mumps_c_types_extended.h
 #      (extends upstream mumps_c_types.h to the target widths), plus
 #      type-agnostic upstream helpers (mumps_common.c, mumps_addr.c, IO
 #      / save / thread / metis / pord / scotch). See tests/mumps/TODO.md
@@ -50,18 +50,19 @@ if(NOT IS_DIRECTORY ${_MUMPS_C_SRC} OR NOT IS_DIRECTORY ${_MUMPS_C_INC})
     return()
 endif()
 
-# Per-target bridge include directory carries two independent artifacts:
+# The generated bridge include directory (<staged>/_mumps_c_include, written
+# by codegen/migrator/mumps_c_headers.py) carries two independent artifacts:
 # mumps_c_types_extended.h — force-included ONLY into the mumps_c.c bridge
 # objects to override upstream's ``double`` widths — and the standalone
 # consumer headers ${LIB_PREFIX}mumps_c.h / ${LIB_PREFIX_COMPLEX}mumps_c.h,
 # which carry their own widened widths inline and do NOT include the
 # extended header. ${PFX} / ${PFX_C} are the upper-case arithmetic
-# prefixes used in the bridge's macro renames. The target-agnostic
-# mumps_int_def.h sits in the shared c/include/.
-set(_BRIDGE_INC_TARGET ${CMAKE_CURRENT_SOURCE_DIR}/target_${TARGET_NAME}/c/include)
+# prefixes used in the bridge's macro renames. mumps_int_def.h sits there
+# too. c/include/ holds only the tests' own test_real_compat.h.
+set(_BRIDGE_INC_TARGET ${PROJECT_SOURCE_DIR}/_mumps_c_include)
 set(_BRIDGE_INC_SHARED ${CMAKE_CURRENT_SOURCE_DIR}/c/include)
-if(NOT IS_DIRECTORY ${_BRIDGE_INC_TARGET})
-    message(STATUS "tests/mumps: skipping — no target_${TARGET_NAME}/c/include")
+if(NOT EXISTS ${_BRIDGE_INC_TARGET}/${LIB_PREFIX}mumps_c.h)
+    message(STATUS "tests/mumps: skipping — no ${_BRIDGE_INC_TARGET}/${LIB_PREFIX}mumps_c.h")
     return()
 endif()
 string(TOUPPER "${LIB_PREFIX}" PFX)
@@ -121,12 +122,12 @@ add_library(mumps_c_addr_obj OBJECT ${_MUMPS_C_SRC}/mumps_addr.c)
 # Include path order matters: list _MUMPS_C_INC FIRST so upstream's
 # `double`-typed mumps_c_types.h gets resolved by mumps_addr.c's
 # `#include "mumps_c_types.h"` chain (the target dir with the extended
-# header is not on this object's path at all). _BRIDGE_INC_SHARED is still on
-# the search path so upstream's `#include "mumps_int_def.h"` falls
-# through to our generated stand-in (upstream ships only a .in
-# template).
+# header is on the path but inert: it is only ever force-included, and
+# never into this object). _BRIDGE_INC_TARGET is on the search path so
+# upstream's `#include "mumps_int_def.h"` resolves (upstream ships only
+# a .in template).
 target_include_directories(mumps_c_addr_obj PRIVATE
-    ${_MUMPS_C_INC} ${_MUMPS_C_SRC} ${_BRIDGE_INC_SHARED})
+    ${_MUMPS_C_INC} ${_MUMPS_C_SRC} ${_BRIDGE_INC_TARGET})
 target_compile_definitions(mumps_c_addr_obj PRIVATE Add_)
 
 # Combined C-side static archive. Bundles the per-arithmetic bridge
@@ -165,8 +166,8 @@ add_library(mumps_c_bridge STATIC
     ${_MUMPS_C_SRC}/mumps_scotch_int.c
 )
 target_include_directories(mumps_c_bridge PUBLIC
-    $<BUILD_INTERFACE:${_BRIDGE_INC_TARGET}>  # FIRST — per-target extended types
-    $<BUILD_INTERFACE:${_BRIDGE_INC_SHARED}>  # then mumps_int_def.h fallback
+    $<BUILD_INTERFACE:${_BRIDGE_INC_TARGET}>  # FIRST — generated headers + mumps_int_def.h
+    $<BUILD_INTERFACE:${_BRIDGE_INC_SHARED}>  # then test_real_compat.h
     $<BUILD_INTERFACE:${_MUMPS_C_INC}>        # then upstream include/
     $<BUILD_INTERFACE:${_MUMPS_C_SRC}>        # then upstream src/
 )
@@ -904,6 +905,42 @@ list(FILTER _ctests EXCLUDE REGEX "/test_mumps_c_coexist\\.c$")
 foreach(_t ${_ctests})
     add_mumps_c_test(${_t})
 endforeach()
+
+# --- C header layout check -------------------------------------------
+# The consumer headers (${LIB_PREFIX}mumps_c.h / ${LIB_PREFIX_COMPLEX}mumps_c.h)
+# and the bridge (upstream mumps_c.c reading upstream dmumps_c.h /
+# zmumps_c.h at the target width) must describe one struct layout. The
+# solve tests only touch the leading fields, so a mismatch further down
+# goes unnoticed there. mumps_c_layout_probe.c is compiled with the
+# bridge's flags, mumps_c_layout_check.c with a consumer's; the test
+# compares sizeof and field offsets. Headers only: no MPI, no archives.
+foreach(_arith_key IN ITEMS "REAL;d;D;${PFX}" "COMPLEX;z;Z;${PFX_C}")
+    list(GET _arith_key 0 _lk)
+    list(GET _arith_key 1 _la)
+    list(GET _arith_key 2 _lA)
+    list(GET _arith_key 3 _lP)
+    add_library(mumps_c_layout_probe_${_la} OBJECT
+        ${CMAKE_CURRENT_SOURCE_DIR}/c/mumps_c_layout_probe.c)
+    target_include_directories(mumps_c_layout_probe_${_la} PRIVATE
+        ${_BRIDGE_INC_TARGET} ${_BRIDGE_INC_SHARED} ${_MUMPS_C_INC} ${_MUMPS_C_SRC})
+    target_compile_definitions(mumps_c_layout_probe_${_la} PRIVATE
+        MUMPS_C_LAYOUT_${_lk} MUMPS_ARITH=MUMPS_ARITH_${_la} Add_
+        ${_lA}MUMPS_STRUC_C=${_lP}MUMPS_STRUC_C)
+    target_compile_options(mumps_c_layout_probe_${_la} PRIVATE
+        -include mumps_c_types_extended.h)
+endforeach()
+add_executable(mumps_c_layout_check
+    ${CMAKE_CURRENT_SOURCE_DIR}/c/mumps_c_layout_check.c
+    $<TARGET_OBJECTS:mumps_c_layout_probe_d>
+    $<TARGET_OBJECTS:mumps_c_layout_probe_z>)
+target_include_directories(mumps_c_layout_check PRIVATE
+    ${_BRIDGE_INC_TARGET} ${_BRIDGE_INC_SHARED} ${_MUMPS_C_INC})
+target_compile_definitions(mumps_c_layout_check PRIVATE
+    "TARGET_REAL_HEADER=\"${LIB_PREFIX}mumps_c.h\""
+    "TARGET_COMPLEX_HEADER=\"${LIB_PREFIX_COMPLEX}mumps_c.h\""
+    TARGET_REAL_STRUC_C=${PFX}MUMPS_STRUC_C
+    TARGET_COMPLEX_STRUC_C=${PFX_C}MUMPS_STRUC_C)
+add_test(NAME mumps_c_header_layout COMMAND mumps_c_layout_check)
 
 # --- C bridge coexistence link checks --------------------------------
 # A release emits FOUR ?mumps_c entry points: the migrated real/complex

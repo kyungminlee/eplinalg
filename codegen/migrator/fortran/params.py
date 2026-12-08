@@ -67,7 +67,11 @@ class CppGuardStack:
     def feed(self, line: str) -> None:
         """Update the stack for one source line (a no-op unless it is a
         conditional directive)."""
+        # cpp allows blanks around the ``#`` (MUMPS writes ``#   if``).
         s = line.lstrip()
+        if not s.startswith('#'):
+            return
+        s = line = '#' + s[1:].lstrip()
         if s.startswith('#if'):
             self._frames.append({
                 'wrap': line.rstrip('\n'),
@@ -355,10 +359,14 @@ def convert_data_stmts(
     result, fp_assignments = [], []
     dropped_known: dict[str, str] = {}
     data_re = re.compile(r'^(\s{6,}|^\s*)DATA\s+([^/]+)/\s*([^/]+)\s*/\s*(!.*)?$', re.IGNORECASE)
+    # Same guard tracking as convert_parameter_stmts: an assignment that
+    # replaces a DATA statement under ``#if`` keeps that condition.
+    guards = CppGuardStack()
 
     i = 0
     while i < len(lines):
         line = lines[i]
+        guards.feed(line)
         joined, next_i = line.rstrip('\n'), i + 1
         if data_re.match(joined) is None and re.match(r'^\s{6,}DATA\b', joined, re.IGNORECASE):
             joined, next_i = _join_continued_lines(lines, i)
@@ -381,7 +389,8 @@ def convert_data_stmts(
                         if v.upper() in target_mode.known_constants:
                             dropped_known[v.upper()] = target_mode.known_constants[v.upper()]
                             continue
-                        line_assignments.append(f"{indent}{v} = {val}{comment}\n")
+                        line_assignments.append(
+                            guards.wrap(f"{indent}{v} = {val}{comment}\n"))
                     scope = scope_vec[i]
                     fp_assignments.extend((scope, a) for a in line_assignments)
                     if line_assignments:
@@ -454,4 +463,8 @@ def nuke_multifloats_params(source: str, removed_known: dict[str, str],
             for n in matched_names:
                 removed_known[n.upper()] = nuke_renames[n]
         else: res_tmp.append(line)
-    return '\n'.join(res_tmp)
+    out = '\n'.join(res_tmp)
+    # splitlines() drops the final newline; keep it if the input had one.
+    if source.endswith('\n'):
+        out += '\n'
+    return out

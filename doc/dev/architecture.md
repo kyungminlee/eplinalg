@@ -104,7 +104,6 @@ dependencies; higher-level modules (`pipeline`, `staging`,
 | `privatize.py` | Post-migration `ep_` symbol privatization of the family-independent `_common` archives — the MKL-coexistence mechanism. |
 | `pbcharshim.py` + `PBcharshim.h` | Hidden-CHARACTER-length ABI bridge: per-callback C trampolines for the `PBTYP_T` function-pointer tables. |
 | `libseq_patch.py` | MUMPS libseq `mpi.f` staging patch (extended-datatype cases in `MUMPS_COPY`). |
-| `cmake_gen.py` | CMake project generation for the single-library `build` path (pure string templating). |
 | `cli_common.py` | Shared CLI helpers (target-mode construction, parser selection) used by both `__main__` and `staging`. |
 | `prefix_classifier.py` | The empirical S/D/C/Z family-discovery engine. `_find_families_single_pass` (lines 215-280) iterates **every** position in each upstream symbol where a precision letter could sit, then groups symbols by tagged-pattern equivalence. **Position-agnostic by construction**: as long as both the S-version and D-version of a name (or C and Z) exist in the symbol universe, the family is discovered regardless of where the precision letter sits. This is why `BLAS_SGBMV_X` ↔ `BLAS_DGBMV_X` (precision letter at position 5) renames cleanly without special handling — see `codegen/recipes/lapack.yaml`'s declared `xblas` dep. |
 | `intrinsics.py` | Pure-data lookup table: `INTRINSIC_MAP` (~250 entries) maps type-specific intrinsic names (`DABS`, `DCONJG`, `DSQRT`, …) to their generic equivalents and flags whether a `KIND=…` argument is needed at the call site. Updated whenever a new generic appears in modern Fortran. |
@@ -132,7 +131,7 @@ target-mode-specific knobs.
 | `ptzblas.yaml` | blas | Parallel transpose-on-demand BLAS Fortran helpers. Pulls `ZZDOTC`/`ZZDOTU` from `_scalapack_tools_src/` via `extra_symbol_dirs`. |
 | `scalapack.yaml` | lapack, blacs, pblas | ScaLAPACK Fortran. Patches for `pdlanhs`/`pzlanhs` (NPROW=1 norm bug, see `doc/upstream-bugs/scalapack.md`). Four `extra_renames` (`PJLAENV`/`PILAENVX` and `PDLAIECTB`/`PDLAIECTL`). |
 | `scalapack_c.yaml` | lapack, blacs, pblas, scalapack | ScaLAPACK C-side wrappers. Mirrors `scalapack`'s `PDLAIECTB`/`PDLAIECTL` renames. |
-| `mumps.yaml` | blas, lapack, scalapack | MUMPS 5.9.1 sparse direct solver. 32-entry `skip_files` (C headers, GPU code), 8-entry `copy_files` (integer-only helpers), per-line `keep_kind_lines` manifest preserving `DOUBLE PRECISION` declarations that mean "wall-clock seconds" rather than "working precision". |
+| `mumps.yaml` | blas, lapack, scalapack | MUMPS 5.9.2 sparse direct solver. 32-entry `skip_files` (C headers, GPU code), 8-entry `copy_files` (integer-only helpers), per-line `keep_kind_lines` manifest preserving `DOUBLE PRECISION` declarations that mean "wall-clock seconds" rather than "working precision". |
 
 ### Targets — `codegen/targets/<target>.yaml`
 
@@ -209,8 +208,7 @@ Instead, `migrator stage` copies the unified top-level
 `CMakeLists.txt` (and its helper modules) from the repo's `cmake/`
 directory into the staging tree, plus a generated
 `target_config.cmake` that sets the prefix, type names, and
-MPI-datatype symbols. (`_generate_cmake`, in `cmake_gen.py`, serves
-only the single-library `build` subcommand.)
+MPI-datatype symbols.
 
 The shared infrastructure lives in `cmake/CMakeLists.txt` (~870
 lines) and `cmake/FortranCompiler.cmake` (~410 lines). The major
@@ -233,7 +231,7 @@ sections:
    PBLAS, ScaLAPACK (its `scalapack_c` C-side clones are compiled as
    OBJECT libraries and folded into the ScaLAPACK archive, not built
    as a standalone library), MUMPS.
-6. **libmpiseq** — sequential MPI stub built from MUMPS 5.9.1's
+6. **libmpiseq** — sequential MPI stub built from MUMPS 5.9.2's
    `libseq/`. Provides `mpi_init_`, `mpi_send_`, `blacs_pinfo_`,
    etc. so single-rank tests can link cleanly without a real MPI.
    Conditionally compiled if `_mpiseq_src/` is present in the stage.
@@ -312,10 +310,10 @@ eplinalg/
 │                        # (staged into the build tree as runtime/)
 ├── test/
 │   ├── unit/                # pytest suite for the migration engine
-│   └── integration/         # 10 differential-precision suites (1125 tests)
+│   └── integration/         # 10 differential-precision suites (1100+ tests)
 │                            # (staged into the build tree as tests/)
 ├── extern/              # Vendored upstream: LAPACK 3.12.1, ScaLAPACK 2.2.3,
-│                        # MUMPS 5.9.1 (5.8.2 kept for reference), XBLAS 1.0.248,
+│                        # MUMPS 5.9.2, XBLAS 1.0.248,
 │                        # METIS 5.2.1, Scotch 7.0.4, impi-headers
 ├── example/             # Consumer examples (mmsolve)
 ├── cmake/               # Shared CMake infrastructure (staged tree's build system)

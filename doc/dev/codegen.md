@@ -73,13 +73,9 @@ uv run python -m migrator diverge ../codegen/recipes/blas.yaml --target kind16
 
 Methodology: [convergence.md](convergence.md).
 
-### `build`
-Compiles one recipe's migrated files into static archives
-(`lib<pair><library>.a` + `lib<library>_common.a`). `--fc` selects the
-Fortran compiler. Mostly superseded by `stage` + CMake.
-
 ### `run`
-Full single-recipe pipeline: migrate → diverge → verify → build.
+Single-recipe checking pipeline: migrate → diverge → verify. It does not
+compile anything; building goes through `stage` + CMake.
 
 ### `prepare`
 Stages upstream sources for a recipe and applies its patch list

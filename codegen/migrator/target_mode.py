@@ -66,9 +66,11 @@ class TargetMode:
     c_mpi_min_real: Optional[str] = None      # 'MPI_MIN' / 'MPI_MM_AMN'
     c_mpi_min_complex: Optional[str] = None   # 'MPI_MIN' / 'MPI_WW_AMN'
     c_mpi_module: Optional[str] = None        # 'multifloats_mpi_f' / 'quad_mpi_f'
-    c_needs_mpi_check: bool = False           # True only for KIND=16
     c_header_mode: Optional[str] = None       # 'typedef' or 'include'
     c_header: Optional[str] = None            # 'multifloats_bridge.h'
+    # C typedefs for the generated MUMPS C headers (mumps_c_headers.py):
+    # description / guard / real_name / real_ctype / complex_name.
+    mumps_c: Optional[dict] = None
 
     @property
     def is_kind_based(self) -> bool:
@@ -80,18 +82,20 @@ class TargetMode:
         return self.module_type_names | self.module_constant_names | self.module_generic_names
 
 
-def load_target(name_or_path: str, project_root: Path | None = None) -> TargetMode:
+def load_target(name_or_path: str) -> TargetMode:
     """Load a TargetMode from a YAML file or built-in name.
+
+    Named targets belong to the migrator, not to the tree being migrated:
+    they are always read from this checkout's codegen/targets/, and the
+    CLI's --project-root does not move them.
 
     Resolution order:
       1. If name_or_path is a path to an existing .yaml file, load it directly.
-      2. Look for codegen/targets/{name_or_path}.yaml relative to project_root.
+      2. Look for codegen/targets/{name_or_path}.yaml.
       3. If name_or_path is a bare integer (e.g. "16"), try codegen/targets/kind{n}.yaml.
     """
-    if project_root is None:
-        # Default: repo root is two levels up from this file
-        # (codegen/migrator/target_mode.py → repo root)
-        project_root = Path(__file__).resolve().parent.parent.parent
+    # codegen/migrator/target_mode.py → repo root is three levels up
+    project_root = Path(__file__).resolve().parent.parent.parent
 
     # 1. Direct path
     p = Path(name_or_path)
@@ -169,7 +173,7 @@ def _load_target_yaml(path: Path) -> TargetMode:
         c_mpi_min_real=c.get('mpi_min_real'),
         c_mpi_min_complex=c.get('mpi_min_complex'),
         c_mpi_module=c.get('mpi_module'),
-        c_needs_mpi_check=c.get('needs_mpi_check', False),
         c_header_mode=c.get('header_mode'),
         c_header=c.get('header'),
+        mumps_c=d.get('mumps_c'),
     )

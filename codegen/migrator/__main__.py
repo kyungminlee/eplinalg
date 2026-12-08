@@ -1,31 +1,23 @@
 """CLI entry point for the general-purpose migration pipeline.
 
-Usage (from the src/ directory):
+Usage (from the repository root):
     uv run python -m migrator migrate  codegen/recipes/blas.yaml output/ --target kind16
     uv run python -m migrator verify   output/
-    uv run python -m migrator build    codegen/recipes/blas.yaml output/ --target kind16
     uv run python -m migrator run      codegen/recipes/blas.yaml work/ --target kind16
     uv run python -m migrator stage    /tmp/staging --target multifloats
 """
 
 import argparse
-import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
-from .cmake_gen import generate_cmake
 from .divergence_report import run_divergence_report
-from .pipeline import classify_recipe_symbols, run_migration
-from .prepare import prepare_recipe, run_prepare, verify_patches
-from .cli_common import (
-    DEFAULT_TARGET, LA_SUFFIXES, dedupe_by_inode, get_target_mode,
-    parser_args, recipe_project_root, route_sources,
-)
+from .pipeline import run_migration
+from .prepare import run_prepare, verify_patches
+from .cli_common import DEFAULT_TARGET, get_target_mode, parser_args
 from .fortran.lex import is_comment_line
 from .staging import cmd_stage
-
 
 
 def cmd_verify_patches(args):
@@ -168,82 +160,6 @@ def _is_fixed_form_comment(line: str) -> bool:
 
 def _is_free_form_comment(line: str) -> bool:
     return not line or line.lstrip().startswith('!')
-
-
-# Files to exclude from the *standard*-precision sibling archive that
-# the embedded Fortran template (and ``cmake/CMakeLists.txt``) builds
-# alongside the migrated one. Same EXCLUDE_REGEX semantics as the
-# shared ``add_standard_fortran_library`` calls — stems matched
-# case-insensitively against the file basename minus its extension.
-#
-# blas:   ``dsdot`` / ``sdsdot`` are cross-precision (mixed S+D) and
-#         not migratable; the migrator also drops them.
-# lapack: cross-precision routines (``dsgesv`` / ``zcposv`` / …) and
-#         the migrator-introduced extended-precision helpers
-#         (``la_constants_ey`` / ``la_xisnan_qx`` / …) — those are
-#         migrated content, not upstream content, and don't belong
-#         in the standard archive.
-_REF_EXCLUDE_STEMS: dict[str, set[str]] = {
-    'blas': {'dsdot', 'sdsdot'},
-    'lapack': {
-        'dsgesv', 'zcgesv', 'dsposv', 'zcposv', 'dsgels', 'zcgels',
-        'dlag2s', 'slag2d', 'zlag2c', 'clag2z', 'dlat2s', 'zlat2c',
-        *(f'la_{base}{sfx}'
-          for base in ('constants', 'xisnan') for sfx in LA_SUFFIXES),
-    },
-}
-
-# Libraries for which the embedded template emits a standard-precision
-# sibling archive. Matches the ``add_standard_fortran_library`` /
-# ``add_standard_c_library`` set in ``cmake/CMakeLists.txt``. Other
-# Fortran recipes (mumps, xblas) intentionally don't get a sibling:
-# mumps's sources need extra include directories the embedded template
-# doesn't wire; xblas is C-only and the C template doesn't ship a
-# sibling.
-_REF_LIBRARIES: set[str] = {
-    'blas', 'lapack', 'ptzblas', 'pbblas', 'scalapack',
-}
-
-
-def _collect_ref_sources(config) -> list[Path]:
-    """Collect upstream Fortran sources for the standard-precision
-    sibling archive built alongside the migrated one.
-
-    Globs ``config.source_dir`` for ``.f``/``.F``/``.f90``/``.F90``
-    files, pulls in any ``extra_migrate_files`` rooted under
-    ``extern/`` (so LAPACK picks up ``INSTALL/dlamch.f``), then
-    applies the per-library exclude list above.
-
-    Returns ``[]`` for non-Fortran recipes — the C templates don't
-    build a sibling archive (yet) — and for recipes outside
-    ``_REF_LIBRARIES`` (mumps in particular has Fortran sources that
-    INCLUDE per-arithmetic headers from a sibling directory the
-    embedded template doesn't wire onto the std-archive's include
-    path). Callers treat an empty list as "no standard archive
-    emitted".
-    """
-    if config.language != 'fortran':
-        return []
-    if config.library not in _REF_LIBRARIES:
-        return []
-    fortran_exts = {'.f', '.f90'}  # case-insensitive match below
-    sources: list[Path] = []
-    if config.source_dir.is_dir():
-        for f in config.source_dir.iterdir():
-            if f.is_file() and f.suffix.lower() in fortran_exts:
-                sources.append(f)
-    for p in config.extra_migrate_files:
-        p = Path(p) if not isinstance(p, Path) else p
-        if 'extern' in p.parts and p.suffix.lower() in fortran_exts and p.is_file():
-            sources.append(p)
-    excl = _REF_EXCLUDE_STEMS.get(config.library, set())
-    sources = [p for p in sources if p.stem.lower() not in excl]
-    # Dedupe + stable order. Resolve to absolute paths so the
-    # generated CMakeLists.txt finds them regardless of where the
-    # build directory lives.
-    return dedupe_by_inode(p.resolve() for p in sources)
-
-
 
 
 # Patterns the ``verify`` subcommand rejects in migrated output. Named
@@ -413,171 +329,8 @@ def cmd_verify(args):
         sys.exit(1)
 
 
-# How much of a failed step's log to echo, and how many error-looking
-# lines to surface ahead of it.
-_LOG_TAIL_LINES = 50
-_MAX_ERROR_LINES = 30
-
-
-def _run_to_log(cmd: list[str], log_path: Path) -> list[str] | None:
-    """Run ``cmd`` with stdout and stderr captured to ``log_path``.
-
-    Returns ``None`` when the command succeeded, otherwise the log's
-    lines — already read, so the caller can report on them without a
-    second pass over the file.
-    """
-    with log_path.open('w') as logf:
-        r = subprocess.run(cmd, stdout=logf, stderr=subprocess.STDOUT,
-                           text=True)
-    if r.returncode == 0:
-        return None
-    return log_path.read_text(errors='replace').splitlines()
-
-
-def _fail_with_log_tail(lines: list[str], message: str,
-                        header: str | None = None) -> None:
-    """Echo the tail of a failed step's log to stderr, then exit 1."""
-    if header:
-        print(header, file=sys.stderr)
-    print('\n'.join(lines[-_LOG_TAIL_LINES:]), file=sys.stderr)
-    print(message, file=sys.stderr)
-    sys.exit(1)
-
-
-def _report_built_libraries(build_dir: Path, lib_name: str,
-                            target_mode) -> None:
-    """Print the size of each archive the build was expected to produce."""
-    pmap = target_mode.prefix_map
-    pair_pfx = f"{pmap['R'].lower()}{pmap['C'].lower()}"
-    precision_lib_name = f'lib{pair_pfx}{lib_name}.a'
-    common_lib_name = f'lib{lib_name}_common.a'
-    ref_lib_name = f'lib{lib_name}.a'
-
-    print('\nBuild succeeded:')
-    for name in [common_lib_name, ref_lib_name, precision_lib_name]:
-        matches = list(build_dir.rglob(name))
-        if matches:
-            p = matches[0]
-            size = p.stat().st_size
-            print(f'  {name}: {size // 1024}K')
-
-    print(f'\nLibraries in {build_dir}/')
-
-
-def _run_build(recipe: Path, output_dir: Path, target_mode,
-               project_root: Path | None, fc: str | None) -> None:
-    """Generate CMake project and build static libraries."""
-    src_dir = output_dir / 'src'
-    if not src_dir.is_dir():
-        src_dir = output_dir
-
-    config = prepare_recipe(recipe, project_root)
-    lib_name = config.library
-
-    # Classify source files into common vs precision-specific
-    classification = classify_recipe_symbols(config)
-    independent = classification.independent
-
-    if config.language == 'c':
-        files = sorted(list(src_dir.glob('*.c')))
-    else:
-        # Honor the recipe's extensions list (normalized to lowercase in
-        # load_recipe) so libraries that use .F (MUMPS) or any
-        # non-default extension are picked up. Case-insensitive match on
-        # the actual filename suffix.
-        allowed = {e.lower() for e in config.extensions}
-        files = sorted(
-            p for p in src_dir.iterdir()
-            if p.is_file() and p.suffix.lower() in allowed
-        )
-    # Routing is shared with ``cmd_stage`` (cli_common.route_sources);
-    # the three keyword defaults left off here are exactly what makes
-    # this the single-target build's variant, and the shared docstring
-    # is where the reasons live:
-    #
-    #   - no ``precision_stems``: no LA_* own-pair or rename-target
-    #     special-casing.
-    #   - no ``strip_trailing_underscore``: ``force_common`` matches the
-    #     decorated stem only.
-    #   - ``copy_files_to='precision'``: this build has no per-target
-    #     file special-casing, and some copy_files entries USE precision
-    #     modules (LAPACK's LA_XISNAN_QX USEs LA_CONSTANTS_QX), so a
-    #     common-lib copy would create a forbidden common -> precision
-    #     module dependency.
-    common_files, precision_files = route_sources(
-        files, target_mode, config, independent,
-        rel=lambda f: str(f.relative_to(output_dir)),
-    )
-
-    ref_sources = _collect_ref_sources(config)
-
-    print(f'Generating CMake project in {output_dir}/')
-    print(f'  Common:    {len(common_files)} files')
-    print(f'  Precision: {len(precision_files)} files')
-    if ref_sources:
-        print(f'  Reference: {len(ref_sources)} files (standard-precision sibling)')
-
-    proj_root = (project_root or recipe_project_root(recipe.resolve()))
-    generate_cmake(output_dir, lib_name, target_mode, common_files, precision_files,
-                   language=config.language, project_root=proj_root,
-                   ref_sources=ref_sources)
-
-    # Configure and build
-    build_dir = output_dir / '_build'
-    cmake_cmd = 'cmake'
-
-    # Configure
-    configure_args = [
-        cmake_cmd, '-S', str(output_dir), '-B', str(build_dir),
-        '-DCMAKE_BUILD_TYPE=Release',
-    ]
-    if config.language != 'c' and fc:
-        configure_args.append(f'-DCMAKE_Fortran_COMPILER={fc}')
-
-    build_dir.mkdir(parents=True, exist_ok=True)
-    configure_log = build_dir / 'configure.log'
-    build_log = build_dir / 'build.log'
-
-    print('\nConfiguring...')
-    lines = _run_to_log(configure_args, configure_log)
-    if lines is not None:
-        # Tail the log to stderr so the user sees the actual cause.
-        _fail_with_log_tail(
-            lines, f'\nConfigure failed; full log: {configure_log}')
-
-    # Build (parallel)
-    jobs = os.cpu_count() or 4
-    print(f'Building ({jobs} parallel jobs)...')
-    lines = _run_to_log(
-        [cmake_cmd, '--build', str(build_dir), '-j', str(jobs)], build_log)
-    if lines is not None:
-        # Surface lines mentioning errors, then the tail for context.
-        err_lines = [l for l in lines
-                     if ': error' in l.lower() or 'Error:' in l]
-        for l in err_lines[:_MAX_ERROR_LINES]:
-            print(f'  {l}')
-        _fail_with_log_tail(
-            lines,
-            f'\nBuild failed ({len(err_lines)} error line(s) detected); '
-            f'full log: {build_log}',
-            header=f'\n--- last {_LOG_TAIL_LINES} lines of build.log ---')
-
-    _report_built_libraries(build_dir, lib_name, target_mode)
-
-
-def cmd_build(args):
-    """Generate CMake project and build static libraries."""
-    return _run_build(
-        recipe=args.recipe,
-        output_dir=args.output_dir,
-        target_mode=get_target_mode(args),
-        project_root=args.project_root,
-        fc=args.fc,
-    )
-
-
 def cmd_run(args):
-    """Run the full pipeline: migrate → diverge → verify → build."""
+    """Run the checking pipeline: migrate → diverge → verify."""
     work_dir = args.work_dir
     output_dir = work_dir / 'output'
     src_dir = output_dir / 'src'
@@ -619,27 +372,7 @@ def cmd_run(args):
     if rc_verify:
         print('Verify failed, continuing...')
 
-    print()
-    print('=' * 60)
-    print('  Step 4: Build (CMake)')
-    print('=' * 60)
-    rc_build = _run_build(
-        recipe=args.recipe,
-        output_dir=output_dir,
-        target_mode=target_mode,
-        project_root=args.project_root,
-        fc=args.fc,
-    ) or 0
-
-    return rc_build or rc_verify or rc_diverge
-
-
-
-
-
-
-
-
+    return rc_verify or rc_diverge
 
 
 def _add_parser_args(p):
@@ -662,7 +395,11 @@ def _add_recipe_arg(p):
     p.add_argument('recipe', type=Path, help='Recipe YAML file')
 
 def _add_project_root_arg(p):
-    p.add_argument('--project-root', type=Path, default=None)
+    p.add_argument('--project-root', type=Path, default=None,
+                   help='Directory that recipe source paths and '
+                        'build/staged-sources are resolved against '
+                        '(default: this checkout). Targets are always '
+                        "read from the migrator's own codegen/targets/")
 
 def build_parser():
     parser = argparse.ArgumentParser(
@@ -731,21 +468,11 @@ def build_parser():
     _add_target_args(p)
     p.set_defaults(func=cmd_verify)
 
-    # --- build ---
-    p = sub.add_parser('build', help='Generate CMake project and build')
-    _add_recipe_arg(p)
-    p.add_argument('output_dir', type=Path)
-    _add_target_args(p)
-    p.add_argument('--fc', default='gfortran')
-    _add_project_root_arg(p)
-    p.set_defaults(func=cmd_build)
-
-    # --- run (full pipeline) ---
-    p = sub.add_parser('run', help='Run full pipeline')
+    # --- run (migrate + diverge + verify) ---
+    p = sub.add_parser('run', help='Migrate one recipe, then report divergences and verify')
     _add_recipe_arg(p)
     p.add_argument('work_dir', type=Path, help='Working directory')
     _add_target_args(p)
-    p.add_argument('--fc', default='gfortran')
     _add_project_root_arg(p)
     _add_parser_args(p)
     p.set_defaults(func=cmd_run)

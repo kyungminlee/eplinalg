@@ -5,7 +5,7 @@
 ! migrated mmumps / wmumps archives request these P[MW]* symbols at
 ! link time; under a real-MPI build they resolve through the migrated
 ! mscalapack archive, but for a fully-sequential libmpiseq link they
-! have to live in mpiseq itself. Upstream's extern/MUMPS_5.8.2/
+! have to live in mpiseq itself. Upstream's extern/MUMPS_5.9.2/
 ! libseq/mpi.f only ships the PD* / DOUBLE PRECISION forms.
 !
 ! Each stub mirrors upstream's pattern: print "should not be called",

@@ -1,14 +1,56 @@
-# Upstream bugs: MUMPS 5.8.2
+# Upstream bugs: MUMPS
 
 *Last catalogued: 2026-05-11. See [`README.md`](README.md) for the cross-library
 index, audit methodology, bug summary table, and how fixes are carried.*
 
-This file collects MUMPS 5.8.2 bugs in the vendored
-`extern/MUMPS_5.8.2/` source. LAPACK and ScaLAPACK bugs are
+This file collects MUMPS bugs. They were found in MUMPS 5.8.2, the
+version vendored at the time; the tree now vendors 5.9.2
+(`extern/MUMPS_5.9.2/`). The one entry below was re-checked against
+5.9.1 on 2026-12-08 and **does not reproduce there**, nor on 5.9.2 —
+see "Status on 5.9.1" in the entry. The 5.8.2 source is in git history. LAPACK and ScaLAPACK bugs are
 catalogued in [`lapack.md`](lapack.md) and
 [`scalapack.md`](scalapack.md) respectively.
 
 ## MUMPS 5.8.2: bad-input cases SIGSEGV instead of returning `INFOG(1) < 0`
+
+**Status on 5.9.1 (re-checked 2026-12-08): not reproduced.** Each case
+below was fed to the migrated kind16 real solver (`qmumps`, built from
+the vendored 5.9.1) on the 4×4 dense problem the error tests use, as a
+single `JOB=6` call after `JOB=-1`, in three configurations:
+sequential (`libmpiseq`), Intel MPI `np=1`, and Intel MPI `np=2`.
+No run crashed, and the three configurations agree:
+
+| input                         | `INFOG(1)` | `INFOG(2)` |
+|-------------------------------|-----------:|-----------:|
+| valid                         |          0 |          0 |
+| `N = -1`                      |        -16 |         -1 |
+| `N = 0`                       |        -16 |          0 |
+| `NNZ = -1`                    |         -2 |          0 |
+| `NNZ = 0`                     |         -2 |          0 |
+| `NNZ` = actual + 100          |        -22 |          1 |
+| `IRN(1) = N + 5`              |         +1 |          1 |
+| `IRN(1) = 0`                  |         +1 |          1 |
+| `JCN(1) = N + 3`              |         +1 |          1 |
+| `JCN(1) = 0`                  |         +1 |          1 |
+
+An out-of-range `IRN`/`JCN` entry is a warning (`+1`, one entry
+ignored), not the `-6` this entry originally expected.
+
+The same codes hold for the real and complex solvers of all three
+targets (kind16, kind10, multifloats), under Intel MPI and `libmpiseq`:
+`test/integration/mumps/fortran/test_{d,z}mumps_errors.f90` now hand
+each bad input to the solver and assert `INFOG(1)` (they also cover
+`IRN` one entry shorter than `NNZ`, which gives `-22`). The test-side
+validation wrapper described under "Workaround" has been removed. Not
+probed: the genuine `dmumps`/`zmumps`, other `JOB` sequences, and 5.8.2
+itself — the original crash was not re-observed, only its absence on
+5.9.1 is established.
+
+**5.9.2 (2026-12-08):** the same error tests pass unchanged against the
+vendored 5.9.2 on all three targets, so the codes above hold there too.
+The sequential / `np=1` / `np=2` probe was not repeated.
+
+The rest of this entry is the original 5.8.2 report, unchanged.
 
 **Symptom.** The MUMPS user guide documents that input-validation
 failures populate `id%INFOG(1)` with a negative error code (e.g.
@@ -48,11 +90,11 @@ indexing it's supposed to protect.
 **Affected files.** Symptom is observed at the `?MUMPS` driver
 entry point; the actual crashing site varies per case (analysis
 driver, IRN/JCN reformatter, pattern-set work-array sizing). All
-under `extern/MUMPS_5.8.2/src/`. Not narrowed to a specific
+under the MUMPS `src/` directory. Not narrowed to a specific
 file because the workaround sidesteps the issue at the caller
 rather than patching MUMPS internals.
 
-**Workaround (in-tree, not an override).** Per
+**Workaround (removed 2026-12-08; described as it was).** Per
 `test/integration/mumps/TODO.md` D1, the differential-precision wrapper at
 `test/integration/mumps/common/target_mumps_body.fypp` exports
 `check_dmumps_input` / `check_zmumps_input` that mirror the

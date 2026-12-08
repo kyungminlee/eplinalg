@@ -975,3 +975,78 @@ is loose enough to absorb the bias.
 
 ---
 
+## LAPACK 3.12.1: `?geqp3rk.f` C/Z halves read `MAXC2NRM` uninitialised
+
+**Symptom.** `lapack_test_zgeqp3rk` fails under `kind10` (x87 80-bit)
+and only under `kind10`: `ZGEQP3RK` returns `K = 0` with `JPIV`
+untouched and no factorisation performed, on ordinary well-conditioned
+random input with `ABSTOL = RELTOL = -1`. The same test passes in
+every other precision, including `double`. The failure was also
+*unstable*: adding a single diagnostic `WRITE` to the routine moved it
+from one early-return path (`MAXC2NRM.LE.ABSTOL`, i.e. the garbage
+happened to be negative, `INFO = 0`) to another (`EISNAN`, `INFO =
+KP1 = 1`), which is the tell-tale signature of reading undefined
+storage rather than a computational bug.
+
+**Root cause.** After the initial column-norm loop, `?geqp3rk` locates
+the largest column norm and is supposed to record it:
+
+```fortran
+      KP1 = IDAMAX( N, WORK( 1 ), 1 )
+      MAXC2NRM = WORK( KP1 )        ! present in dgeqp3rk / sgeqp3rk
+```
+
+In `zgeqp3rk.f` and `cgeqp3rk.f` the second line is simply **absent** —
+the `I?AMAX` call is followed directly by the comment banner. Four
+lines later the routine branches on the variable it never wrote:
+
+```fortran
+      IF( DISNAN( MAXC2NRM ) ) THEN
+```
+
+`MAXC2NRM` is a plain local scalar (declared at `zgeqp3rk.f:623`), so
+this reads whatever the stack slot last held. It then feeds four
+consecutive guards — `?ISNAN`, `.EQ.ZERO`, `.GT.HUGEVAL`, and
+`.LE.ABSTOL` — each of which returns early without factorising.
+
+**Why it is precision-selective.** The stale bytes are *interpreted*,
+not computed, so which type reads them decides the outcome. As IEEE
+binary64 the leftover slot read back as a harmless subnormal
+(`4.9906315295567680E-310` on an instrumented build): every guard falls
+through and the routine produces the right answer by luck — a
+40-seed double-precision sweep found 0 anomalies. As x87 80-bit
+`real(kind=10)`, with its 15-bit exponent and *explicit* integer bit,
+essentially any leftover bit pattern decodes as NaN or as an
+unsupported encoding, so the `EISNAN` guard fires and the routine
+bails out. Beyond the guards `MAXC2NRM` is nearly inert with
+`ABSTOL = RELTOL = -1` — it only feeds the RELTOL criterion inside
+`?LAQP3RK` and the final `RELMAXC2NRMK = MAXC2NRMK / MAXC2NRM`, which
+the test does not compare. That is why `double` never notices.
+
+**Affected files.**
+- `extern/lapack-3.12.1/SRC/zgeqp3rk.f` (missing assignment after
+  line 762).
+- `extern/lapack-3.12.1/SRC/cgeqp3rk.f` (missing assignment after
+  line 763).
+
+`dgeqp3rk.f` and `sgeqp3rk.f` are correct, so this is a D/Z-vs-S/C
+asymmetry.
+
+**Fix.** One line restored in each file:
+`codegen/recipes/lapack/patches/zgeqp3rk.f.patch` and
+`cgeqp3rk.f.patch`, registered under `asymmetric_patches:` in
+`codegen/recipes/lapack.yaml` because the real halves need no change.
+With the patches applied, `ctest -R zgeqp3rk` passes under `kind10`.
+
+**Why upstream's tests miss it.** `?chkqp3rk` runs in the same
+build-and-host conditions that make the binary64 read benign, and the
+result it checks does not depend on `MAXC2NRM` once the guards are
+passed. Nor do the usual compiler diagnostics help: `gfortran -O2
+-Wuninitialized -Wmaybe-uninitialized` is completely silent on this
+file, because `MAXC2NRM` is passed by reference to `DISNAN` and the
+compiler must assume the callee may define it.
+
+**Upstream report.** Not yet filed.
+
+---
+

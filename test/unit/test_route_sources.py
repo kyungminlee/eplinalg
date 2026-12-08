@@ -1,23 +1,16 @@
 """Tests for ``route_sources`` — the common/precision archive router.
 
-``cmd_stage`` (``staging._route_manifest_sources``) and ``cmd_build``
-(``__main__._run_build``) once carried two near-identical copies of this
-routing chain. They now share one implementation and differ only in four
-keyword arguments, so what needs pinning is (a) the chain's priority
-order and (b) each of those four deltas — a silent change to either
-re-files sources between ``*_common`` and the precision archive, which
-the byte-identity gate can only catch after the fact.
+A silent change to the chain's priority order re-files sources between
+``*_common`` and the precision archive, which the byte-identity gate can
+only catch after the fact.
 
 The chain, highest priority first: ``force_common`` → ``precision_stems``
-→ ``copy_files`` (when routed to precision) → ``independent`` →
-``copy_files`` (when routed to common) → precision. Foreign LA helper
-pairs are dropped before any of it.
+→ ``independent`` or ``copy_files`` (common) → precision. Foreign LA
+helper pairs are dropped before any of it.
 """
 
 from pathlib import Path
 from types import SimpleNamespace
-
-import pytest
 
 from migrator.cli_common import route_sources
 from migrator.staging import _route_manifest_sources
@@ -85,83 +78,47 @@ def test_order_is_preserved_within_each_list():
     assert precision == ['src/b.f', 'src/d.f']
 
 
-# --- delta 1: rel ---------------------------------------------------
+# --- rel -----------------------------------------------------------
 
 def test_rel_controls_the_manifest_spelling():
-    """``cmd_stage`` writes ``src/<name>``; ``cmd_build`` writes a path
-    relative to its output dir. Neither manifest may pick up the other's
-    spelling."""
-    files = [Path('/out/sub/dgemm.f')]
-    _, staged = route_sources(files, load_target('kind16'), _config(), set(),
-                              rel=STAGE_REL)
-    _, built = route_sources(files, load_target('kind16'), _config(), set(),
-                             rel=lambda f: str(f.relative_to(Path('/out'))))
-    assert staged == ['src/dgemm.f']
-    assert built == ['sub/dgemm.f']
+    _, precision = _route([Path('/out/sub/dgemm.f')],
+                          rel=lambda f: str(f.relative_to(Path('/out'))))
+    assert precision == ['sub/dgemm.f']
 
 
-# --- delta 2: strip_trailing_underscore -----------------------------
+# --- force_common and the C decoration underscore -------------------
 
-def test_strip_trailing_underscore_matches_the_undecorated_name():
-    """BLACS/SRC holds 78 ``*_.c`` stems; ``cmd_stage`` lets the recipe
-    list the logical name, exactly as ``skip_files`` does."""
-    common, precision = _route(_paths('igamx2d_.c'),
-                               force_common={'IGAMX2D'},
-                               strip_trailing_underscore=True)
-    assert common == ['src/igamx2d_.c']
-    assert precision == []
-
-
-def test_without_the_strip_the_decorated_stem_does_not_match():
-    """``cmd_build`` must not inherit it, or its ``force_common``
-    entries would re-route."""
+def test_force_common_matches_the_undecorated_name():
+    """BLACS/SRC holds 78 ``*_.c`` stems; the recipe lists the logical
+    name, exactly as ``skip_files`` does."""
     common, precision = _route(_paths('igamx2d_.c'),
                                force_common={'IGAMX2D'})
-    assert common == []
-    assert precision == ['src/igamx2d_.c']
-
-
-def test_strip_still_matches_the_decorated_spelling():
-    common, _ = _route(_paths('igamx2d_.c'), force_common={'IGAMX2D_'},
-                       strip_trailing_underscore=True)
     assert common == ['src/igamx2d_.c']
-
-
-# --- delta 3: copy_files_to -----------------------------------------
-
-def test_copy_files_to_precision_beats_independent():
-    common, precision = _route(_paths('la_constants_qx.F90'),
-                               copy_files={'LA_CONSTANTS_QX'},
-                               independent={'LA_CONSTANTS_QX'},
-                               copy_files_to='precision')
-    assert common == []
-    assert precision == ['src/la_constants_qx.F90']
-
-
-def test_copy_files_to_common_loses_to_independent():
-    """The branch position, not just the destination, differs between
-    the two callers — ``'common'`` sits *after* the scanner's verdict."""
-    common, precision = _route(_paths('la_constants_qx.F90'),
-                               copy_files={'LA_CONSTANTS_QX'},
-                               independent={'LA_CONSTANTS_QX'},
-                               copy_files_to='common')
-    assert common == ['src/la_constants_qx.F90']
     assert precision == []
 
 
-def test_copy_files_to_common_catches_stems_the_scanner_never_saw():
+def test_force_common_still_matches_the_decorated_spelling():
+    common, _ = _route(_paths('igamx2d_.c'), force_common={'IGAMX2D_'})
+    assert common == ['src/igamx2d_.c']
+
+
+# --- copy_files -----------------------------------------------------
+
+def test_copy_files_catches_stems_the_scanner_never_saw():
     """A Fortran ``copy_files`` entry in a C recipe never appears in
     ``independent``; without the explicit route it would fall through to
     precision."""
-    common, precision = _route(_paths('pilaenv.f'), copy_files={'PILAENV'},
-                               copy_files_to='common')
+    common, precision = _route(_paths('pilaenv.f'), copy_files={'PILAENV'})
     assert common == ['src/pilaenv.f']
     assert precision == []
 
 
-def test_copy_files_to_rejects_anything_else():
-    with pytest.raises(ValueError, match='copy_files_to'):
-        _route(_paths('dgemm.f'), copy_files_to='both')
+def test_precision_stems_beats_copy_files():
+    common, precision = _route(_paths('la_constants_qx.F90'),
+                               copy_files={'LA_CONSTANTS_QX'},
+                               precision_stems={'LA_CONSTANTS_QX'})
+    assert common == []
+    assert precision == ['src/la_constants_qx.F90']
 
 
 # --- foreign LA helper pairs ----------------------------------------

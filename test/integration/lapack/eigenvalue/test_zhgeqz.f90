@@ -2,7 +2,7 @@
 program test_zhgeqz
     use prec_kinds,      only: ep
     use prec_report,     only: report_init, report_case, report_finalize
-    use compare,         only: max_rel_err_vec
+    use compare,         only: max_rel_err_vec, sort_desc
     use test_data,       only: gen_matrix_complex
     use target_lapack,   only: target_name, target_eps, target_zhgeqz
     use ref_quad_lapack, only: zgeqrf, zunmqr, zgghrd, zhgeqz
@@ -62,18 +62,4 @@ program test_zhgeqz
                    a_r, b_r, a_g, b_g, m_r, m_g)
     end do
     call report_finalize()
-contains
-    subroutine sort_desc(x, m)
-        real(ep), intent(inout) :: x(:)
-        integer,  intent(in)    :: m
-        integer :: ii, jj
-        real(ep) :: tt
-        do ii = 1, m - 1
-            do jj = ii + 1, m
-                if (x(ii) < x(jj)) then
-                    tt = x(ii); x(ii) = x(jj); x(jj) = tt
-                end if
-            end do
-        end do
-    end subroutine
 end program test_zhgeqz

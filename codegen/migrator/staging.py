@@ -14,6 +14,7 @@ from .cli_common import (
     parser_args, route_sources, target_name,
 )
 from .libseq_patch import patch_libseq_mpi_f
+from .mumps_c_headers import write_mumps_c_headers
 from .pipeline import classify_recipe_symbols, run_migration
 from .prepare import prepare_recipe, run_prepare
 
@@ -212,6 +213,7 @@ _CMAKE_GLUE_FILES = (
     'EplinalgPrivatizeGateCheck.cmake',
     'FortranCompiler.cmake',
     'DetectExtendedPrecision.cmake',
+    'CheckMpiReal16.cmake',
 )
 
 # Repo-root files that ride along: ``CMakePresets.json`` so users can
@@ -257,20 +259,19 @@ _STD_DIRS: list[tuple[str, str, str | None]] = [
     # executables. Stubs print a "should not be called" error if a
     # collective/comm primitive that requires multi-rank coordination
     # is invoked, so libseq is NPROCS=1-only by construction.
-    ('_mpiseq_src',           'MUMPS_5.9.1/libseq',                None),
+    ('_mpiseq_src',           'MUMPS_5.9.2/libseq',                None),
     # MUMPS upstream src/ + include/. The recipe (which is fortran-
     # only) skips every *MUMPS_C / MUMPS_C_TYPES header and every
     # *.c file, so the migrated qxmumps archive ships without a C
-    # interface. tests/mumps's C-bridge build re-uses upstream
-    # mumps_c.c (compiled twice with quad-precision type overrides
-    # supplied from tests/mumps/c/include/, see B2 in
-    # tests/mumps/TODO.md), plus mumps_common.c, mumps_addr.c, and
+    # interface. The C-bridge build re-uses upstream mumps_c.c
+    # (compiled twice with extended-precision type overrides from the
+    # generated _mumps_c_include/, see mumps_c_headers.py), plus mumps_common.c, mumps_addr.c, and
     # the IO/save/thread/metis/pord/scotch helpers, all of which are
     # type-agnostic and compile verbatim. Staging the whole src/
     # tree (including the .F siblings we don't need here) is
     # cheaper than per-file plumbing and matches the convention.
-    ('_mumps_upstream_src',     'MUMPS_5.9.1/src',                 'mumps'),
-    ('_mumps_upstream_include', 'MUMPS_5.9.1/include',             None),
+    ('_mumps_upstream_src',     'MUMPS_5.9.2/src',                 'mumps'),
+    ('_mumps_upstream_include', 'MUMPS_5.9.2/include',             None),
     # PORD nested-dissection ordering — ships in-tree with MUMPS and
     # is self-contained standard C (no MPI / external dep). Staging
     # its algorithm sources (PORD/lib) + headers (PORD/include) lets
@@ -278,8 +279,8 @@ _STD_DIRS: list[tuple[str, str, str | None]] = [
     # works; without it mumps_pord.c compiles as an inert stub.
     # Precision-agnostic (permutes the integer adjacency graph), so a
     # single build serves every migrated arithmetic.
-    ('_mumps_pord_src',         'MUMPS_5.9.1/PORD/lib',            None),
-    ('_mumps_pord_include',     'MUMPS_5.9.1/PORD/include',        None),
+    ('_mumps_pord_src',         'MUMPS_5.9.2/PORD/lib',            None),
+    ('_mumps_pord_include',     'MUMPS_5.9.2/PORD/include',        None),
     # METIS 5.2.1 nested-dissection / k-way ordering — vendored under
     # extern/metis-5.2.1 with every public API symbol privately
     # namespaced (METIS_<X> → METIS_MUMPS_<X>, internal libmetis__ →
@@ -370,7 +371,7 @@ def _replace_tree(src: Path, dst: Path, ignore=None) -> bool:
 
 def _copy_tests(proj_root: Path, staging_dir: Path) -> None:
     """Copy tests/ subtree so the unified CMakeLists.txt can pick it up
-    via add_subdirectory(tests) when BUILD_TESTING=ON."""
+    via add_subdirectory(tests) when MIGRATOR_BUILD_TESTS=ON."""
     _replace_tree(proj_root / 'test' / 'integration', staging_dir / 'tests')
 
 
@@ -411,12 +412,12 @@ def _route_manifest_sources(files: list[Path], config, target_mode,
     order ``files`` came in. Sources belonging to another target's
     LA_CONSTANTS / LA_XISNAN pair are dropped entirely.
 
-    The routing chain itself lives in :func:`cli_common.route_sources`,
-    shared with ``cmd_build``. What is left here is the staging half of
-    that call — the fuller ``force_common`` match, the own-LA-pair and
-    rename-target routes, and ``copy_files`` going to COMMON. The
-    ``route_sources`` docstring explains why each differs from
-    ``cmd_build``; this is the only place those choices are made.
+    The routing chain itself lives in :func:`cli_common.route_sources`.
+    This function supplies the stems that are precision-specific by
+    construction: the target's own LA_CONSTANTS / LA_XISNAN pair (only
+    this target's E/Y or Q/X block, so it belongs in libelapack /
+    libqlapack, never ``lapack_common``) and the precision-rename
+    targets explained below.
     """
     la_own, _ = la_helper_pairs(target_mode)
 
@@ -442,8 +443,6 @@ def _route_manifest_sources(files: list[Path], config, target_mode,
         files, target_mode, config, classification.independent,
         rel=lambda f: f'src/{f.name}',
         precision_stems={s.upper() for s in la_own} | rename_targets,
-        strip_trailing_underscore=True,
-        copy_files_to='common',
     )
 
 
@@ -754,14 +753,20 @@ def cmd_stage(args):
     for dst_name, rel_src, _recipe in _STD_DIRS:
         _replace_tree(proj_root / 'extern' / rel_src, staging_dir / dst_name)
 
-    # libseq's mpi.f bundles BLACS/ScaLAPACK forwarders (which collide
-    # with the real migrated archives) and only knows the standard MPI
-    # datatypes in MUMPS_COPY (no MPI_REAL16 / MPI_COMPLEX32 needed by
-    # qxmumps reductions). Patch the staged copy to fix both. Upstream
-    # extern/ stays read-only.
+    # libseq's mpi.f only knows the standard MPI datatypes in MUMPS_COPY
+    # (no MPI_REAL16 / MPI_COMPLEX32, which qxmumps reductions need).
+    # Patch the staged copy; upstream extern/ stays read-only. The
+    # BLACS/ScaLAPACK forwarders in the same file are kept — see
+    # ``patch_libseq_mpi_f`` for why.
     mpiseq_dst = staging_dir / '_mpiseq_src' / 'mpi.f'
     if mpiseq_dst.is_file():
         patch_libseq_mpi_f(mpiseq_dst)
+
+    # MUMPS C-interface headers for this target, derived from the upstream
+    # headers staged just above so the struct layout always matches the
+    # bridge that gets compiled.
+    if 'mumps' in staged_list.split(';'):
+        write_mumps_c_headers(staging_dir, target_mode)
 
     # Fail loudly if a case-insensitive rename corrupted any shared C struct
     # layout (raises SystemExit on violation; see the guard's docstring).

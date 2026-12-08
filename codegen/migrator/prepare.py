@@ -11,13 +11,22 @@ preparation last completed and a fingerprint of the upstream source tree
 file and the upstream fingerprint is unchanged, the stage is skipped.
 Pass ``rebuild=True`` to force a clean re-stage.
 
+Concurrency: the staged tree is shared by every target, so two
+``migrator stage`` runs from one checkout prepare the same directory. The
+freshness check and the re-stage run under an exclusive lock on
+``build/staged-sources/.<library>.lock``; the second process waits and
+then reuses the fresh tree. The lock is released before migration reads
+the tree, so do not edit a patch while another run is still migrating.
+
 This module is the input side of the pipeline reshape described in
-``doc/archive/refactor-20260509.md``. Phase A wires it as a no-op-by-default CLI
-command; subsequent phases route migration to read from the staged tree.
+``doc/archive/refactor-20260509.md``: ``pipeline.run_migration`` calls
+``prepare_recipe`` first and migrates from the staged tree.
 """
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import hashlib
 import re
 import shutil
@@ -26,6 +35,7 @@ from pathlib import Path
 
 from .cli_common import recipe_project_root
 from .config import RecipeConfig, load_recipe
+from .fortran.lex import _FORTRAN_OP_RE, _STRING_SPLIT_RE, is_comment_line
 
 
 STAMP_NAME = '.prepared.stamp'
@@ -51,11 +61,6 @@ _BARE_LITERAL_RE = re.compile(
 _INTEGER_PARAM_DECL_RE = re.compile(
     r'^\s*INTEGER\b.*\bPARAMETER\b.*::', re.IGNORECASE
 )
-_FORTRAN_OP_RE = re.compile(
-    r'\.\s*(EQ|NE|LT|GT|LE|GE|AND|OR|NOT|TRUE|FALSE|EQV|NEQV)\s*\.',
-    re.IGNORECASE,
-)
-_STRING_SPLIT_RE = re.compile(r"('(?:[^']|'')*'|\"(?:[^\"]|\"\")*\")")
 
 
 def _normalize_kind8_literals_in_segment(seg: str) -> str:
@@ -101,7 +106,7 @@ def normalize_d_half_kinds(source: str, suffix: str) -> str:
     out: list[str] = []
     for line in source.splitlines(keepends=True):
         # Comment lines pass through unchanged.
-        if not is_free and line[:1] in ('C', 'c', '*', '!'):
+        if not is_free and is_comment_line(line):
             out.append(line)
             continue
         if is_free and line.lstrip().startswith('!'):
@@ -236,6 +241,23 @@ def _source_fingerprint(source_dir: Path) -> str:
     return h.hexdigest()
 
 
+@contextlib.contextmanager
+def _stage_lock(staged_root: Path):
+    """Hold an exclusive lock for preparing ``staged_root``.
+
+    The lock file sits next to the staged tree, not inside it, because
+    a re-stage deletes the tree.
+    """
+    staged_root.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = staged_root.parent / f'.{staged_root.name}.lock'
+    with open(lock_path, 'w') as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
 def _is_fresh(stamp: Path, patches: list[Path], source_dir: Path) -> bool:
     if not stamp.exists():
         return False
@@ -272,6 +294,14 @@ def run_prepare(recipe_path: Path,
             f'{config.source_dir}'
         )
 
+    with _stage_lock(staged_root):
+        return _prepare_locked(config, staged_root, stamp, patches,
+                               rebuild)
+
+
+def _prepare_locked(config: RecipeConfig, staged_root: Path, stamp: Path,
+                    patches: list[Path], rebuild: bool) -> Path:
+    """The check-and-re-stage half of ``run_prepare``; caller holds the lock."""
     if (not rebuild and staged_root.exists()
             and _is_fresh(stamp, patches, config.source_dir)):
         return staged_root

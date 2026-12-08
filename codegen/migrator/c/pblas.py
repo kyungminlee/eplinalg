@@ -27,9 +27,12 @@ def patch_pblas_header(pblas_path: Path,
     # Insert just before the first "typedef struct" line
     marker = 'typedef struct'
     idx = text.find(marker)
-    if idx >= 0:
-        text = text[:idx] + block + '\n' + text[idx:]
-        pblas_path.write_text(text)
+    if idx < 0:
+        raise ValueError(
+            f'{pblas_path}: no {marker!r} anchor, cannot add the '
+            f'{real_type}/{complex_type} typedefs')
+    text = text[:idx] + block + '\n' + text[idx:]
+    pblas_path.write_text(text)
 
 
 # Cost-estimate local variable names used by PBLAS Level-3 entry points

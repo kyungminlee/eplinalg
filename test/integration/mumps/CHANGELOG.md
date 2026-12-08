@@ -2,6 +2,17 @@
 
 Resolved items, reverse-chronological. Open work lives in `TODO.md`.
 
+## 2026-12-08 — D1 closed: error tests assert MUMPS's own codes
+
+MUMPS 5.9.1 returns a code for every bad input the 5.8.2-era wrapper
+guarded against, so `check_dmumps_input` / `check_zmumps_input` and the
+`MIC_*` codes are gone from `target_mumps`. `test_{d,z}mumps_errors.f90`
+now run `JOB=6` on each bad input and assert `INFOG(1)`: `N < 1` → `-16`,
+`NNZ < 1` → `-2`, `IRN` shorter than `NNZ` → `-22`, out-of-range
+`IRN(1)` / `JCN(1)` → warning `+1`, then a valid solve → `0` on the same
+instance. Passes on kind16, kind10 and multifloats, Intel MPI and
+`libmpiseq`. Details in `doc/upstream-bugs/mumps.md`.
+
 ## 2026-05-05 — libmpiseq linkage extended to multifloats
 
 Multifloats `_seq` tests now pass 26/26, with bit-identical JSON

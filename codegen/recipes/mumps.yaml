@@ -1,6 +1,6 @@
 library: mumps
 language: fortran
-source_dir: extern/MUMPS_5.9.1/src
+source_dir: extern/MUMPS_5.9.2/src
 extensions: [.F, .h]
 
 # Per-arithmetic headers (*mumps_struc.h) live in a parallel include/
@@ -9,7 +9,7 @@ extensions: [.F, .h]
 # dmumps_struc_def.F resolves against the renamed output header
 # (qmumps_struc.h for kind16).
 extra_fortran_dirs:
-  - extern/MUMPS_5.9.1/include
+  - extern/MUMPS_5.9.2/include
 
 depends:
   - blas.yaml

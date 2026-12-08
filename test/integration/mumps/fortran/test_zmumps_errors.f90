@@ -1,5 +1,17 @@
-! Complex mirror of test_dmumps_errors. See that file's header for
-! rationale (D1 in tests/mumps/TODO.md).
+! Error-path coverage for the migrated ZMUMPS: each bad input is handed
+! to the solver itself and INFOG(1) is checked against the code MUMPS
+! 5.9.2 returns for it (unchanged from 5.9.1).
+!
+!   N < 1                          -16
+!   NNZ < 1                         -2
+!   IRN shorter than NNZ           -22
+!   IRN(1) / JCN(1) out of range    +1   (warning: the entry is ignored
+!                                         and the solve goes on)
+!
+! One instance is reused throughout: JOB=-1 once, then one JOB=6 per
+! case with a single field made invalid and restored afterwards, and a
+! final valid JOB=6 that must still succeed after all the rejections.
+! (MUMPS 5.8.2 crashed on these inputs; see doc/upstream-bugs/mumps.md.)
 
 program test_zmumps_errors
     use prec_kinds,            only: ep
@@ -7,22 +19,19 @@ program test_zmumps_errors
                                      report_finalize, report_check_status
     use test_data_mumps,       only: gen_dense_problem_z, dense_to_triplet_z
     use target_mumps,          only: target_name, zmumps_struc, target_xmumps, &
-                                     q2t_c, &
-                                     check_zmumps_input, &
-                                     MIC_OK, MIC_BAD_N, MIC_BAD_NNZ, &
-                                     MIC_BAD_IRN, MIC_BAD_JCN, MIC_SIZE_MISMATCH
+                                     q2t_c
     use mpi
     implicit none
 
-    integer            :: ierr, nz, code, saved_n
+    integer            :: ierr, nz, saved_n
     integer(8)         :: saved_nnz
     integer            :: saved_irn1, saved_jcn1
     integer, parameter :: n = 4
     complex(ep), allocatable :: A(:,:), x_true(:), b(:)
-    integer,     allocatable :: irn(:), jcn(:)
+    integer,  allocatable :: irn(:), jcn(:)
     complex(ep), allocatable :: A_trip(:)
     type(zmumps_struc) :: id
-    integer, pointer :: bad_irn(:)
+    integer, pointer :: full_irn(:)
 
     call MPI_INIT(ierr)
     call report_init('test_zmumps_errors', target_name)
@@ -47,7 +56,7 @@ program test_zmumps_errors
     allocate(id%IRN(nz));  id%IRN = irn
     allocate(id%JCN(nz));  id%JCN = jcn
     allocate(id%A(nz));    id%A   = q2t_c(A_trip)
-    allocate(id%RHS(n));   id%RHS = q2t_c(b)
+    allocate(id%RHS(n))
 
     saved_n    = id%N
     saved_nnz  = id%NNZ
@@ -55,51 +64,39 @@ program test_zmumps_errors
     saved_jcn1 = id%JCN(1)
 
     id%N = -1
-    call check_zmumps_input(id, code)
-    call expect('bad_n_neg',  code, MIC_BAD_N)
+    call solve_expect('bad_n_neg',  -16)
     id%N = 0
-    call check_zmumps_input(id, code)
-    call expect('bad_n_zero', code, MIC_BAD_N)
+    call solve_expect('bad_n_zero', -16)
     id%N = saved_n
 
     id%NNZ = -3_8
-    call check_zmumps_input(id, code)
-    call expect('bad_nnz_neg', code, MIC_BAD_NNZ)
+    call solve_expect('bad_nnz_neg',  -2)
+    id%NNZ = 0_8
+    call solve_expect('bad_nnz_zero', -2)
     id%NNZ = saved_nnz
 
     id%IRN(1) = saved_n + 5
-    call check_zmumps_input(id, code)
-    call expect('bad_irn_high', code, MIC_BAD_IRN)
+    call solve_expect('bad_irn_high', 1)
     id%IRN(1) = 0
-    call check_zmumps_input(id, code)
-    call expect('bad_irn_zero', code, MIC_BAD_IRN)
+    call solve_expect('bad_irn_zero', 1)
     id%IRN(1) = saved_irn1
 
     id%JCN(1) = saved_n + 3
-    call check_zmumps_input(id, code)
-    call expect('bad_jcn_high', code, MIC_BAD_JCN)
+    call solve_expect('bad_jcn_high', 1)
     id%JCN(1) = 0
-    call check_zmumps_input(id, code)
-    call expect('bad_jcn_zero', code, MIC_BAD_JCN)
+    call solve_expect('bad_jcn_zero', 1)
     id%JCN(1) = saved_jcn1
 
-    bad_irn => id%IRN
+    ! IRN one entry shorter than NNZ says.
+    full_irn => id%IRN
     nullify(id%IRN)
-    allocate(id%IRN(nz - 1));  id%IRN = bad_irn(1:nz-1)
-    call check_zmumps_input(id, code)
-    call expect('size_mismatch_irn', code, MIC_SIZE_MISMATCH)
+    allocate(id%IRN(nz - 1));  id%IRN = full_irn(1:nz-1)
+    call solve_expect('size_mismatch_irn', -22)
     deallocate(id%IRN)
-    id%IRN => bad_irn
-    nullify(bad_irn)
+    id%IRN => full_irn
+    nullify(full_irn)
 
-    call check_zmumps_input(id, code)
-    call expect('valid_ok', code, MIC_OK)
-    id%JOB = 6
-    call target_xmumps(id)
-    if (id%INFOG(1) < 0) then
-        write(*, '(a,i0)') 'JOB=6 on valid input failed, INFOG(1)=', id%INFOG(1)
-        error stop 1
-    end if
+    call solve_expect('valid_ok', 0)
 
     deallocate(id%IRN, id%JCN, id%A, id%RHS)
     nullify(id%IRN, id%JCN, id%A, id%RHS)
@@ -114,10 +111,18 @@ program test_zmumps_errors
 
 contains
 
-    subroutine expect(label, got, want)
+    ! One JOB=6 on the instance as it stands; INFOG(1) must equal want.
+    subroutine solve_expect(label, want)
         character(len=*), intent(in) :: label
-        integer, intent(in) :: got, want
+        integer, intent(in) :: want
+        integer :: got
         real(ep) :: err, tol
+        id%RHS = q2t_c(b)
+        id%JOB = 6
+        call target_xmumps(id)
+        got = id%INFOG(1)
+        ! Encode pass/fail into the report's err vs tol comparison so the
+        ! existing prec_report machinery flags failures uniformly.
         if (got == want) then
             err = 0.0_ep
         else
@@ -126,9 +131,10 @@ contains
         tol = 0.5_ep
         call report_case(label, err, tol)
         if (got /= want) then
-            write(*, '(a,a,a,i0,a,i0)') 'expect(', label, '): got ', got, &
-                ' want ', want
+            write(*, '(a,a,a,i0,a,i0,a,i0)') 'solve_expect(', label, &
+                '): INFOG(1) = ', got, ' want ', want, &
+                ', INFOG(2) = ', id%INFOG(2)
         end if
-    end subroutine expect
+    end subroutine solve_expect
 
 end program test_zmumps_errors
