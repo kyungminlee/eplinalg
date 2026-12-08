@@ -34,14 +34,17 @@ No run crashed, and the three configurations agree:
 | `JCN(1) = 0`                  |         +1 |          1 |
 
 An out-of-range `IRN`/`JCN` entry is a warning (`+1`, one entry
-ignored), not the `-6` this entry originally expected. Not probed: the
-complex solver, the kind10 and multifloats targets, the genuine
-`dmumps`/`zmumps`, other `JOB` sequences, and 5.8.2 itself (so the
-original observation was not reproduced either — only its absence on
-5.9.1 is established). The test-side wrapper described under
-"Workaround" is still in place; with these results its reopen
-condition (`test/integration/mumps/TODO.md` D1) is met for the
-configuration probed.
+ignored), not the `-6` this entry originally expected.
+
+The same codes hold for the real and complex solvers of all three
+targets (kind16, kind10, multifloats), under Intel MPI and `libmpiseq`:
+`test/integration/mumps/fortran/test_{d,z}mumps_errors.f90` now hand
+each bad input to the solver and assert `INFOG(1)` (they also cover
+`IRN` one entry shorter than `NNZ`, which gives `-22`). The test-side
+validation wrapper described under "Workaround" has been removed. Not
+probed: the genuine `dmumps`/`zmumps`, other `JOB` sequences, and 5.8.2
+itself — the original crash was not re-observed, only its absence on
+5.9.1 is established.
 
 The rest of this entry is the original 5.8.2 report, unchanged.
 
@@ -87,7 +90,7 @@ under the MUMPS `src/` directory. Not narrowed to a specific
 file because the workaround sidesteps the issue at the caller
 rather than patching MUMPS internals.
 
-**Workaround (in-tree, not an override).** Per
+**Workaround (removed 2026-12-08; described as it was).** Per
 `test/integration/mumps/TODO.md` D1, the differential-precision wrapper at
 `test/integration/mumps/common/target_mumps_body.fypp` exports
 `check_dmumps_input` / `check_zmumps_input` that mirror the
