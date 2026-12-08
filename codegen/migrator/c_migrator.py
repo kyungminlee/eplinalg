@@ -23,6 +23,7 @@ from .prefix_classifier import SymbolClassification
 from .target_mode import TargetMode
 from .templates import build_sub_vars, expand_template
 from .c.clone import (
+    C_IDENT_RE,
     apply_clone_transform,
     classify_blacs_stem,
     derive_routine_renames,
@@ -326,18 +327,11 @@ def _rewrite_split_includes(path: Path,
         path.write_text(new)
 
 
-# C identifier tokenizer used by the rename substituter. Cheap DFA
-# that the regex engine evaluates in one linear pass — replaces the
-# previous 1500+ alternation regex whose backtracking dominated C
-# migration time (90%+ of xblas runtime).
-_C_IDENT_RE = re.compile(r'[A-Za-z_]\w*')
-
-
 def _build_rename_regex(rename_map: dict[str, str]) -> tuple[re.Pattern, dict[str, str]]:
     """Build a tokenizer + lookup map for renaming routine names in C text.
 
     Strategy: scan the text for identifier-shaped tokens and dict-look
-    each one up. Returns ``(_C_IDENT_RE, combined)`` where ``combined``
+    each one up. Returns ``(C_IDENT_RE, combined)`` where ``combined``
     maps lowercase token → lowercase replacement (with and without the
     Fortran-style trailing underscore that the BLACS C bridge appends
     to call sites).
@@ -358,7 +352,7 @@ def _build_rename_regex(rename_map: dict[str, str]) -> tuple[re.Pattern, dict[st
     for old, new in rename_map.items():
         combined[old.lower()] = new.lower()
         combined[old.lower() + '_'] = new.lower() + '_'
-    return _C_IDENT_RE, combined
+    return C_IDENT_RE, combined
 
 
 # PBTYP_T C-callable BLACS binding pointers (pblas.h). Their Titlecase

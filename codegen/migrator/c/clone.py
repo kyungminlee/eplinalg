@@ -14,6 +14,14 @@ from pathlib import Path
 from ..templates import expand_template
 
 
+# C identifier tokenizer shared by the rename substituter
+# (c_migrator) and the symbol privatizer. Cheap DFA that the regex
+# engine evaluates in one linear pass — replaces the previous 1500+
+# alternation regex whose backtracking dominated C migration time
+# (90%+ of xblas runtime).
+C_IDENT_RE = re.compile(r'[A-Za-z_]\w*')
+
+
 # Default C type substitution rules.
 # Each rule is (pattern, replacement_template).
 # In replacement_template:
