@@ -67,7 +67,11 @@ class CppGuardStack:
     def feed(self, line: str) -> None:
         """Update the stack for one source line (a no-op unless it is a
         conditional directive)."""
+        # cpp allows blanks around the ``#`` (MUMPS writes ``#   if``).
         s = line.lstrip()
+        if not s.startswith('#'):
+            return
+        s = line = '#' + s[1:].lstrip()
         if s.startswith('#if'):
             self._frames.append({
                 'wrap': line.rstrip('\n'),
