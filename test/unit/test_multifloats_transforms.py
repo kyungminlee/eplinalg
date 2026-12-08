@@ -88,7 +88,7 @@ def test_multifloats_known_constants_excludes_rtmin_rtmax():
 
 @pytest.fixture
 def mf():
-    return load_target('multifloats')
+    return _MF
 
 
 @pytest.mark.parametrize('src,expected', [
