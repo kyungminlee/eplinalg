@@ -1139,7 +1139,11 @@ def _migrate_generic_c_directory(src_dir: Path, output_dir: Path,
                                  template_vars, options, target_mode)
 
     # Insert real-type typedef into pblas.h for KIND targets so that
-    # migrated declarations (QREAL, QCOMPLEX etc.) resolve.
+    # migrated declarations (QREAL, QCOMPLEX etc.) resolve. It inserts
+    # only for scalapack_c, whose recipe has no KIND patch for pblas.h:
+    # the block ends up in the split sibling (qxpblas.h) that pxrot.c
+    # and friends include. For the pblas recipe the header_patches
+    # above already added the typedef, so this returns early.
     pblas_path = output_dir / 'pblas.h'
     if pblas_path.exists() and target_mode.c_header_mode == 'typedef':
         patch_pblas_header(pblas_path, template_vars)
