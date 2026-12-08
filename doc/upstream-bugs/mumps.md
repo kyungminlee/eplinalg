@@ -4,10 +4,10 @@
 index, audit methodology, bug summary table, and how fixes are carried.*
 
 This file collects MUMPS bugs. They were found in MUMPS 5.8.2, the
-version vendored at the time; the tree now vendors 5.9.1
-(`extern/MUMPS_5.9.1/`). The one entry below was re-checked against
-5.9.1 on 2026-12-08 and **does not reproduce there** — see
-"Status on 5.9.1" in the entry. The 5.8.2 source is in git history. LAPACK and ScaLAPACK bugs are
+version vendored at the time; the tree now vendors 5.9.2
+(`extern/MUMPS_5.9.2/`). The one entry below was re-checked against
+5.9.1 on 2026-12-08 and **does not reproduce there**, nor on 5.9.2 —
+see "Status on 5.9.1" in the entry. The 5.8.2 source is in git history. LAPACK and ScaLAPACK bugs are
 catalogued in [`lapack.md`](lapack.md) and
 [`scalapack.md`](scalapack.md) respectively.
 
@@ -45,6 +45,10 @@ validation wrapper described under "Workaround" has been removed. Not
 probed: the genuine `dmumps`/`zmumps`, other `JOB` sequences, and 5.8.2
 itself — the original crash was not re-observed, only its absence on
 5.9.1 is established.
+
+**5.9.2 (2026-12-08):** the same error tests pass unchanged against the
+vendored 5.9.2 on all three targets, so the codes above hold there too.
+The sequential / `np=1` / `np=2` probe was not repeated.
 
 The rest of this entry is the original 5.8.2 report, unchanged.
 

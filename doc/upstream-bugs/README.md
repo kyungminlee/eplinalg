@@ -4,7 +4,7 @@
 
 This document catalogues bugs found in the vendored upstream sources
 (`extern/lapack-3.12.1/`, `extern/scalapack-2.2.3/`,
-`extern/MUMPS_5.9.1/`) that the migrator works around without
+`extern/MUMPS_5.9.2/`) that the migrator works around without
 editing `extern/`. Each entry records the symptom, root cause, and
 the in-tree workaround.
 
@@ -12,7 +12,7 @@ Per-library catalogues:
 
 - [`lapack.md`](lapack.md) — LAPACK 3.12.1
 - [`scalapack.md`](scalapack.md) — ScaLAPACK 2.2.3 (and PBLAS)
-- [`mumps.md`](mumps.md) — MUMPS (found in 5.8.2; not reproduced on the vendored 5.9.1)
+- [`mumps.md`](mumps.md) — MUMPS (found in 5.8.2; not reproduced on 5.9.1 or the vendored 5.9.2)
 - [`lapack-nits.md`](lapack-nits.md) — LAPACK 3.12.1 cosmetic dead declarations (catalogued, not patched)
 
 The shared sections below — audit methodology, the consolidated bug
@@ -197,7 +197,7 @@ Bugs surfaced via five distinct audit passes:
 | S15 | `pzlarz.f`/`pzlarzc.f` SIDE='L' missing ZLACGV; ZGERC vs ZGERU | Numerical | ✓ Z | runtime |
 | S16 | `p?larz.f`/`p?larzc.f` PBxTRNV reads M where L stored | Memory | ✓ all | runtime |
 | S17 | `pzungql.f`/`pzunml2.f` PB_TOPGET should be PB_TOPSET | Restore | ✓ Z | runtime |
-| M01 | MUMPS 5.8.2 SIGSEGV on bad-input cases (not reproduced on 5.9.1) | Robustness | — | runtime |
+| M01 | MUMPS 5.8.2 SIGSEGV on bad-input cases (not reproduced on 5.9.1 / 5.9.2) | Robustness | — | runtime |
 
 **Severity legend:**
 - *Memory*: out-of-bounds read/write, possible corruption.

@@ -1,6 +1,6 @@
 ! Error-path coverage for the migrated ZMUMPS: each bad input is handed
 ! to the solver itself and INFOG(1) is checked against the code MUMPS
-! 5.9.1 returns for it.
+! 5.9.2 returns for it (unchanged from 5.9.1).
 !
 !   N < 1                          -16
 !   NNZ < 1                         -2
