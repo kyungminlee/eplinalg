@@ -46,6 +46,15 @@ extra_migrate_files:
   - codegen/recipes/lapack/extras/ilaenv_ep.f
   - codegen/recipes/lapack/extras/ilaenv2stage_ep.f
   - codegen/recipes/lapack/extras/iparam2stage_ep.F
+  # Per-target LA_CONSTANTS / LA_XISNAN siblings (see copy_files
+  # below). Also new modules with no upstream counterpart, so they
+  # live here and extern/lapack-3.12.1/ stays the pristine tarball.
+  - codegen/recipes/lapack/extras/la_constants_ey.F90
+  - codegen/recipes/lapack/extras/la_constants_qx.F90
+  - codegen/recipes/lapack/extras/la_constants_mw.f90
+  - codegen/recipes/lapack/extras/la_xisnan_ey.F90
+  - codegen/recipes/lapack/extras/la_xisnan_qx.F90
+  - codegen/recipes/lapack/extras/la_xisnan_mw.f90
 
 # Patches applied to staged sources before migration. Unified diffs
 # vs upstream Netlib LAPACK 3.12.1. See doc/upstream-bugs/lapack.md

@@ -14,8 +14,7 @@ from .target_mode import load_target
 # (kind10 → _ey, kind16 → _qx, multifloats → _mw). This is the universe
 # of per-target LA_CONSTANTS / LA_XISNAN module suffixes used to route
 # the helper pair between OWN/FOREIGN sets during builds and staging.
-# The staged top-level CMakeLists.txt (cmake/CMakeLists.txt, LAPACK
-# EXCLUDE_REGEX) hardcodes the same universe — keep them in sync.
+# The module sources are codegen/recipes/lapack/extras/la_*<suffix>.*.
 LA_SUFFIXES = ('_ey', '_qx', '_mw')
 
 # Target used when ``--target`` is absent. Both the argparse default and

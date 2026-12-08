@@ -17,11 +17,19 @@ def test_la_suffixes_match_target_yamls():
     assert set(LA_SUFFIXES) == _yaml_suffixes()
 
 
-def test_cmake_lapack_exclude_regex_names_every_helper_pair():
-    text = (ROOT / 'cmake' / 'CMakeLists.txt').read_text()
-    m = re.search(r'add_standard_fortran_library\(lapack\s+\S+\s+EXCLUDE_REGEX "/\(([^)]*)\)', text)
-    assert m, 'LAPACK EXCLUDE_REGEX not found'
-    stems = set(m.group(1).split('|'))
-    helpers = {s for s in stems if s.startswith('la_')}
-    assert helpers == {f'la_{base}{sfx}' for base in ('constants', 'xisnan')
-                       for sfx in _yaml_suffixes()}
+def _helper_stems(directory: Path) -> set[str]:
+    return {p.stem.lower() for p in directory.iterdir()
+            if re.fullmatch(r'la_(constants|xisnan)_\w+', p.stem.lower())}
+
+
+def test_every_target_has_its_helper_pair_in_the_recipe_extras():
+    extras = ROOT / 'codegen' / 'recipes' / 'lapack' / 'extras'
+    assert _helper_stems(extras) == {
+        f'la_{base}{sfx}' for base in ('constants', 'xisnan')
+        for sfx in _yaml_suffixes()}
+
+
+def test_vendored_lapack_carries_no_helper_pair():
+    """The standard ``lapack`` archive globs this directory unfiltered;
+    a per-target module left here would be compiled into it."""
+    assert _helper_stems(ROOT / 'extern' / 'lapack-3.12.1' / 'SRC') == set()

@@ -556,13 +556,10 @@ endif()
 # slag2d, zlag2c, clag2z, dlat2s, zlat2c) are excluded — they don't
 # promote under -freal-8-real-16, but the whole point of the standard
 # archive is to NOT promote, so these are simply left out for parity
-# with the migrated archive's skip list. Extended-precision-only
-# helper modules (la_constants_{ey,qx,mw} / la_xisnan_{ey,qx,mw}) are
-# excluded — they only make sense in the migrated archive since they
-# reference extended / quad / multifloats kinds.
+# with the migrated archive's skip list.
 add_standard_fortran_library(lapack
     ${CMAKE_CURRENT_SOURCE_DIR}/_reflapack_src
-    EXCLUDE_REGEX "/(dsgesv|zcgesv|dsposv|zcposv|dsgels|zcgels|dlag2s|slag2d|zlag2c|clag2z|dlat2s|zlat2c|la_constants_ey|la_constants_qx|la_constants_mw|la_xisnan_ey|la_xisnan_qx|la_xisnan_mw)\\.([fF]|[fF]90)$")
+    EXCLUDE_REGEX "/(dsgesv|zcgesv|dsposv|zcposv|dsgels|zcgels|dlag2s|slag2d|zlag2c|clag2z|dlat2s|zlat2c)\\.([fF]|[fF]90)$")
 if(TARGET lapack AND TARGET blas)
     target_link_libraries(lapack PUBLIC blas)
 endif()
